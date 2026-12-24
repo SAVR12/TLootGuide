@@ -1,0 +1,1799 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b2136">
+<meta name="description" content="Track bosses, weapons, armor, accessories, pets, NPCs and more for each of your worlds.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,'Segoe UI',sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Loot Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+/* Layout: one-column phone app. Sticky header (world picker, progress, scrolling tab bar), then filters and grouped checklists. */
+:root {
+  --bg: #eef1e6; --surface: #ffffff; --surface-2: #e2e8d6; --fg: #1d2418; --muted: #5d6852;
+  --line: #cfd8c0; --grass: #3f8a2e; --grass-ink: #ffffff; --gold: #b07a10;
+  --pre: #3f8a2e; --hard: #a0379b; --event: #c25a1c; --post: #2a6fb0; --danger: #b3261e;
+  --display: "Pixelify Sans", "Courier New", monospace;
+  --body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121626; --surface: #1b2136; --surface-2: #252c46; --fg: #e8ecf6; --muted: #9aa3bf;
+  --line: #2f3754; --grass: #6cc24a; --grass-ink: #0d1a08; --gold: #f2c14e;
+  --pre: #6cc24a; --hard: #d77ad2; --event: #f0904f; --post: #6aaeea; --danger: #ff7a70; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121626; --surface: #1b2136; --surface-2: #252c46; --fg: #e8ecf6; --muted: #9aa3bf;
+  --line: #2f3754; --grass: #6cc24a; --grass-ink: #0d1a08; --gold: #f2c14e;
+  --pre: #6cc24a; --hard: #d77ad2; --event: #f0904f; --post: #6aaeea; --danger: #ff7a70; color-scheme: dark }
+
+html, body { background: var(--bg); color: var(--fg); }
+body { font-family: var(--body); font-size: .9375rem; line-height: 1.45; -webkit-tap-highlight-color: transparent; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 640px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+header.top .wrap { padding-block: 12px 0; display: grid; gap: 10px; }
+.titlerow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: 1.45rem; margin: 0; letter-spacing: .01em; }
+.sync { font-size: .75rem; color: var(--muted); display: flex; align-items: center; gap: 6px; min-width: 0; text-align: right; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.sync[data-s="ok"] .dot { background: var(--grass); }
+.sync[data-s="busy"] .dot { background: var(--gold); }
+
+.worldrow { display: flex; gap: 8px; align-items: center; }
+.worldrow label { font: 600 .72rem var(--body); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.worldrow select { flex: 1; min-width: 0; font: 700 .95rem var(--body); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.iconbtn { flex: none; font: 600 .85rem var(--body); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.iconbtn[aria-expanded="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+.listview, .ovgrid { display: grid; gap: 18px; }
+.ov { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; min-width: 0; }
+.ovh { margin: 0; font: 700 1.05rem var(--display); }
+.ovsub { margin: 0; font: 600 .72rem var(--body); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.big { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 8px; background: var(--bg); }
+.big .name { font: 700 1.1rem var(--display); }
+.sugg { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sugg li { display: flex; align-items: center; gap: 10px; }
+.sugg .txt { flex: 1; min-width: 0; }
+.got { flex: none; font: 600 .75rem var(--body); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.got:hover { border-color: var(--grass); }
+.bline { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.bline input { width: 4.5em; font: 700 1rem var(--body); padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-variant-numeric: tabular-nums; }
+.blist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+.blist li { display: flex; gap: 10px; }
+.blist li.ok { color: var(--fg); }
+.bpct { width: 3em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.blist li.ok .bpct { color: var(--gold); }
+.prep { display: grid; gap: 6px; margin: 0 14px 12px; padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-size: .85rem; }
+.ov .prep { margin: 0; }
+.preprow { display: grid; grid-template-columns: 6.5em 1fr; gap: 8px; }
+.preplabel { font: 600 .7rem var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding-top: 2px; }
+.name.tappable { cursor: pointer; text-decoration: underline dotted var(--line); text-underline-offset: 3px; }
+.name.tappable:focus-visible { outline: 2px solid var(--grass); outline-offset: 2px; border-radius: 2px; }
+.item { -webkit-touch-callout: none; user-select: none; }
+.detail a.btn { text-decoration: none; display: inline-block; }
+.summon { display: inline-block; margin-top: 4px; font: 600 .72rem var(--body); padding: 3px 8px; border-radius: 999px; border: 1px dashed var(--line); background: none; color: var(--muted); cursor: pointer; }
+.summon[aria-pressed="true"] { border-style: solid; border-color: var(--grass); color: var(--grass-ink); background: color-mix(in srgb, var(--grass) 14%, transparent); }
+.waves { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.wbtn { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: 700 1rem var(--body); cursor: pointer; }
+.wnum { font: 600 .75rem var(--body); color: var(--muted); min-width: 5.5em; text-align: center; }
+.sugg li.gdone .name { text-decoration: line-through; color: var(--muted); }
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 50; image-rendering: pixelated; }
+.hdr-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.star { flex: none; background: none; border: 0; padding: 4px; font-size: 1.15rem; line-height: 1; color: var(--muted); cursor: pointer; }
+.star[aria-pressed="true"] { color: var(--gold); }
+.shopitem { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.shopitem:first-of-type { border-top: 0; padding-top: 0; }
+.shopitem .sugg li.child .name { font-weight: 600; }
+.shopitem .sugg li.child::before { content: "↳"; color: var(--muted); flex: none; }
+.shophead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .8rem; color: var(--muted); }
+.setrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.have { flex: none; font: 700 .72rem var(--body); color: var(--gold); padding: 6px 4px; }
+.srow { display: grid; grid-template-columns: 7.5em 1fr 4.5em; align-items: center; gap: 10px; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.srow .num { text-align: right; color: var(--muted); }
+.srow .bar { height: 8px; }
+#notes { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); resize: vertical; }
+.evilrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.evlabel { font: 600 .72rem var(--body); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-right: 2px; }
+.chip.sm { padding: 5px 10px; font-size: .78rem; }
+.manage { display: grid; gap: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+.wline { display: flex; gap: 6px; align-items: center; }
+.wline input { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.mini { flex: none; font: 600 .8rem var(--body); padding: 8px 10px; border-radius: 8px; border: 0; cursor: pointer; background: var(--surface-2); color: var(--fg); }
+.mini.go { background: var(--grass); color: var(--grass-ink); }
+.mini.warn { background: var(--danger); color: var(--surface); }
+.hint { font-size: .78rem; color: var(--muted); margin: 0; }
+
+.meter { display: grid; gap: 4px; }
+.meter-label { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter-label b { color: var(--fg); font-weight: 700; }
+.bar { height: 10px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--grass); transition: width .3s ease;
+  background-image: repeating-linear-gradient(90deg, transparent 0 9px, var(--surface) 9px 10px); }
+
+.tabs { display: flex; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: 1 0 auto; font: 700 .95rem var(--display); background: none; border: 0; color: var(--muted); padding: 8px 10px 10px; border-bottom: 3px solid transparent; cursor: pointer; display: grid; justify-items: center; gap: 0; }
+.tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--grass); }
+.tab .n { font: 600 .7rem var(--body); font-variant-numeric: tabular-nums; }
+
+main .wrap { padding-block: 14px 40px; display: grid; gap: 18px; }
+.controls { display: grid; gap: 10px; }
+.search { width: 100%; box-sizing: border-box; font: inherit; padding: 11px 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.chip { flex: none; font: 600 .82rem var(--body); padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); }
+.toggle input { width: 18px; height: 18px; accent-color: var(--grass); }
+
+#groups { display: grid; gap: 18px; }
+.ccards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ccard { display: grid; gap: 8px; text-align: left; padding: 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; font: inherit; }
+.ccard[aria-pressed="true"] { border-color: var(--grass); box-shadow: inset 0 0 0 1px var(--grass); }
+.ctop { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.cname { font: 700 1rem var(--display); }
+.cnum { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ccard .bar { height: 8px; }
+section.group { display: grid; gap: 8px; }
+.ghead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ghead h2 { margin: 0; font: 700 1.05rem var(--display); display: flex; align-items: center; gap: 8px; }
+.ghead h2::before { content: ""; width: 10px; height: 10px; background: var(--c, var(--grass)); }
+.ghead span { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.list li + li { border-top: 1px solid var(--line); }
+.item { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
+.item input { position: absolute; opacity: 0; pointer-events: none; }
+.box { flex: none; width: 24px; height: 24px; border: 2px solid var(--line); border-radius: 4px; display: grid; place-items: center; background: var(--bg); }
+.box svg { width: 16px; height: 16px; opacity: 0; }
+.item input:checked + .box { background: var(--gold); border-color: var(--gold); }
+.item input:checked + .box svg { opacity: 1; }
+.item input:focus-visible + .box { outline: 2px solid var(--grass); outline-offset: 2px; }
+.txt { flex: 1; min-width: 0; display: grid; }
+.name { font-weight: 700; overflow-wrap: anywhere; }
+.item input:checked ~ .txt .name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--gold); text-decoration-thickness: 2px; }
+.sub { font-size: .78rem; color: var(--muted); }
+.tag { flex: none; font: 600 .68rem var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.icwrap { flex: none; width: 30px; height: 30px; display: grid; place-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.ic { width: 22px; height: 22px; display: block; }
+.item input:checked ~ .icwrap { opacity: .55; }
+.wiki { flex: none; font: 600 .7rem var(--body); color: var(--muted); text-decoration: none; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.wiki:hover, .wiki:focus-visible { color: var(--fg); border-color: var(--fg); }
+.del { flex: none; background: none; border: 0; color: var(--muted); font-size: 1.1rem; padding: 4px 6px; cursor: pointer; }
+
+.add { display: grid; gap: 8px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 12px; }
+.add h2 { margin: 0; font: 700 1rem var(--display); }
+.addrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.addrow input, .addrow select { font: inherit; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.addrow input { flex: 1 1 180px; min-width: 0; }
+.addrow select { flex: 1 1 120px; }
+.btn { font: 700 .9rem var(--body); padding: 9px 16px; border-radius: 8px; border: 0; background: var(--grass); color: var(--grass-ink); cursor: pointer; }
+.empty { text-align: center; color: var(--muted); padding: 24px 0; }
+.reset { background: none; border: 0; color: var(--muted); font-size: .8rem; text-decoration: underline; cursor: pointer; }
+.confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; font-size: .85rem; text-align: center; }
+.btn.warn { background: var(--danger); color: var(--surface); }
+.btn.ghost { background: var(--surface-2); color: var(--fg); }
+button:focus-visible, select:focus-visible, .search:focus-visible { outline: 2px solid var(--grass); outline-offset: 2px; }
+.toast { position: fixed; z-index: 20; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto; padding: 12px 14px; border-radius: var(--radius); background: var(--fg); color: var(--bg); font-size: .88rem; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="titlerow">
+      <h1>Loot Log</h1>
+      <div class="hdr-right">
+        <div class="sync" id="sync" data-s="busy"><span class="dot"></span><span id="syncText">Loading…</span></div>
+        <button class="iconbtn" id="settingsBtn" type="button" aria-expanded="false" aria-label="Display settings">Aa</button>
+      </div>
+    </div>
+    <div class="manage" id="settings" hidden></div>
+    <div class="worldrow">
+      <label for="worldSel">World</label>
+      <select id="worldSel"></select>
+      <button class="iconbtn" id="manageBtn" type="button" aria-expanded="false">Edit worlds</button>
+    </div>
+    <div class="evilrow" id="evilRow"></div>
+    <div class="evilrow" id="modeRow"></div>
+    <div class="manage" id="manage" hidden></div>
+    <div class="meter">
+      <div class="meter-label"><span id="meterName"></span><span><b id="meterNum">0</b> / <span id="meterTot">0</span></span></div>
+      <div class="bar"><i id="meterFill" style="width:0%"></i></div>
+    </div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div id="overview" class="ovgrid" hidden>
+      <section class="ov" id="ovDaily"></section>
+      <section class="ov" id="ovNext"></section>
+      <section class="ov" id="ovClass"></section>
+      <section class="ov" id="ovShop"></section>
+      <section class="ov" id="ovStats"></section>
+      <section class="ov">
+        <h2 class="ovh">Bestiary</h2>
+        <label class="bline" for="bestiary">Completion in this world <input id="bestiary" type="number" min="0" max="100" inputmode="numeric" placeholder="0"> %</label>
+        <div class="bar"><i id="bestiaryFill" style="width:0%"></i></div>
+        <ul class="blist" id="bestiaryHint"></ul>
+        <p class="hint">Copy the % from the Bestiary screen in game.</p>
+      </section>
+      <section class="ov">
+        <h2 class="ovh">Notes for this world</h2>
+        <textarea id="notes" rows="5" placeholder="Seed, where the Dungeon is, what to do next…"></textarea>
+        <p class="hint">Saved with this world.</p>
+      </section>
+      <section class="ov">
+        <h2 class="ovh">Backup</h2>
+        <p class="hint">Your progress is saved on this phone only. Download a backup to keep it safe or move it to another phone.</p>
+        <div class="addrow">
+          <button class="btn" id="bkDownload" type="button">Download backup</button>
+          <label class="btn ghost" for="bkFile">Load backup</label>
+          <input id="bkFile" type="file" accept="application/json,.json" hidden>
+        </div>
+      </section>
+      <p class="hint" style="text-align:center">Loot Log is an unofficial fan-made tracker. It is not affiliated with or endorsed by Re-Logic. Terraria is a trademark of Re-Logic.</p>
+    </div>
+    <div id="listView" class="listview">
+    <div class="controls">
+      <div class="ccards" id="classCards" hidden></div>
+      <section class="ov" id="loadout" hidden></section>
+      <input class="search" id="search" type="search" placeholder="Search…" autocomplete="off">
+      <div class="chips" id="chips"></div>
+      <label class="toggle"><input type="checkbox" id="hideDone"> Hide ones I've already got</label>
+      <p class="hint">Tap an item's name, or press and hold it, to open its wiki page.</p>
+    </div>
+    <div id="groups"></div>
+    <form class="add" id="addForm">
+      <h2 id="addTitle">Add your own</h2>
+      <div class="addrow">
+        <input id="addName" placeholder="Name" maxlength="60" required>
+        <select id="addF"></select>
+        <select id="addStage"></select>
+        <button class="btn" type="submit">Add</button>
+      </div>
+    </form>
+    <div id="resetArea" style="display:grid;justify-items:center"></div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+// ---------- game data ----------
+const GROUPS = {
+  pre:  { label: "Pre-Hardmode", c: "var(--pre)" },
+  hard: { label: "Hardmode", c: "var(--hard)" },
+  event:{ label: "Events & invasions", c: "var(--event)" },
+  lunar:{ label: "After Lunatic Cultist (Lunar fragments)", c: "var(--event)" },
+  post: { label: "Post-Moon Lord", c: "var(--post)" },
+  town: { label: "Town pets & Town Slimes", c: "var(--gold)" },
+  slayer: { label: "Slayer", c: "var(--event)" },
+  collector: { label: "Collector", c: "var(--gold)" },
+  explorer: { label: "Explorer", c: "var(--pre)" },
+  challenger: { label: "Challenger", c: "var(--hard)" },
+  expert: { label: "Expert treasure bag items", c: "var(--gold)" },
+  master: { label: "Master Mode relics & pets", c: "var(--hard)" },
+  pet:  { label: "Pets", c: "var(--pre)" },
+  masterpet: { label: "Master Mode pets", c: "var(--hard)" },
+  carts: { label: "Minecarts", c: "var(--post)" },
+  light:{ label: "Light pets", c: "var(--gold)" },
+};
+const CLASS5 = { melee: "Melee", ranged: "Ranged", magic: "Magic", summon: "Summoner" };
+const CATS = {
+  overview:    { label: "Overview", virtual: true, meter: "Everything in this world" },
+  bosses:     { label: "Bosses", meter: "Bosses & events defeated", prefix: "b", groups: ["pre","hard","event"], chipField: "stage", chips: { pre: "Pre-Hardmode", hard: "Hardmode", event: "Events" }, add: "Add a boss or event" },
+  classes:     { label: "Classes", virtual: true, groups: ["pre","hard","lunar","post"], chipField: null, chips: null },
+  weapons:     { label: "Weapons", meter: "Weapons collected", prefix: "w", groups: ["pre","hard","lunar","post"], chipField: "f", chips: CLASS5, add: "Add a weapon" },
+  armor:       { label: "Armor", meter: "Armor sets collected", prefix: "a", groups: ["pre","hard","post"], chipField: "f", chips: { ...CLASS5, any: "Any class" }, add: "Add an armor set" },
+  accessories: { label: "Accessories", meter: "Accessories collected", prefix: "x", groups: ["pre","hard","post"], chipField: "f", chips: { move: "Movement", wings: "Wings", combat: "Combat", info: "Info & utility" }, add: "Add an accessory" },
+  pets:        { label: "Pets", meter: "Pets collected", prefix: "p", groups: ["pet","light","masterpet"], chipField: "stage", chips: { pet: "Pets", light: "Light pets", masterpet: "Master Mode" }, add: "Add a pet" },
+  mounts:      { label: "Mounts", meter: "Mounts collected", prefix: "u", groups: ["pre","hard","master","carts"], chipField: "stage", chips: { pre: "Pre-Hardmode", hard: "Hardmode", master: "Master Mode", carts: "Minecarts" }, add: "Add a mount" },
+  npcs:        { label: "NPCs", meter: "Town NPCs moved in", prefix: "n", groups: ["pre","hard","town"], chipField: "stage", chips: null, add: "Add an NPC" },
+  fishing:     { label: "Fishing", meter: "Angler quest fish caught", prefix: "f", groups: ["pre","hard"], chipField: "stage", chips: null, add: "Add a fish" },
+  furniture:   { label: "Furniture", meter: "Furniture sets collected", prefix: "z", groups: ["wood","block","found"], chipField: "stage", chips: null, add: "Add a furniture set" },
+  stations:    { label: "Stations", meter: "Crafting stations built", prefix: "k", groups: ["pre","hard","themed"], chipField: "stage", chips: null, add: "Add a crafting station" },
+  events:      { label: "Events", meter: "Events beaten", prefix: "v", manual: true, groups: ["pre","hard"], chipField: "stage", chips: null, add: "Add an event" },
+  banners:     { label: "Banners", meter: "Enemy banners collected", prefix: "y", groups: [], chipField: "f", chips: { pre: "Pre-Hardmode", hard: "Hardmode", event: "Events" }, add: "Add a banner" },
+  achievements:{ label: "Achievements", meter: "Achievements (shared by all worlds)", prefix: "h", groups: ["slayer","collector","explorer","challenger"], chipField: "stage", chips: null, add: "Add an achievement" },
+  drops:       { label: "Expert & Master", meter: "Expert and Master drops", prefix: "e", manual: true, groups: ["expert","master"], chipField: "stage", chips: null, add: "Add a drop" },
+};
+const DATA = {
+  bosses: { _: {
+    pre: [["King Slime"],["Eye of Cthulhu"],["Eater of Worlds","Corruption worlds"],["Brain of Cthulhu","Crimson worlds"],["Queen Bee"],["Skeletron"],["Deerclops"],["Wall of Flesh","Unlocks Hardmode"]],
+    hard: [["Queen Slime"],["The Twins","Mechanical boss"],["The Destroyer","Mechanical boss"],["Skeletron Prime","Mechanical boss"],["Plantera"],["Golem"],["Duke Fishron"],["Empress of Light"],["Lunatic Cultist"],["Solar Pillar","Celestial pillar"],["Vortex Pillar","Celestial pillar"],["Nebula Pillar","Celestial pillar"],["Stardust Pillar","Celestial pillar"],["Moon Lord","Final boss"]],
+    event: [["Goblin Army"],["Old One's Army","Tiers 1–3"],["Betsy","Old One's Army tier 3"],["Frost Legion"],["Pirate Invasion","Flying Dutchman"],["Solar Eclipse"],["Pumpkin Moon","Mourning Wood, Pumpking"],["Frost Moon","Everscream, Santa-NK1, Ice Queen"],["Martian Madness","Martian Saucer"]],
+  }},
+  weapons: {
+    melee: {
+      pre: ["Enchanted Sword","Starfury","Muramasa","Blade of Grass","Volcano","Light's Bane","Blood Butcherer","Night's Edge","Bee Keeper","Terragrim","Cascade","Flamarang","Sunfury","Ball O' Hurt","The Meatball","Blue Moon","Dark Lance"],
+      hard: ["Breaker Blade","Cutlass","Amarok","Excalibur","True Excalibur","True Night's Edge","Terra Blade","Chlorophyte Claymore","Chlorophyte Partisan","Gungnir","Mushroom Spear","Seedler","Kraken","Flower Pow","Keybrand","The Horseman's Blade","Death Sickle","Brand of the Inferno","Flying Dragon","Influx Waver","Possessed Hatchet","Flairon","Starlight"],
+      lunar: ["Daybreak","Solar Eruption"],
+      post: ["Terrarian","Star Wrath","Meowmere","Zenith"],
+    },
+    ranged: {
+      pre: ["Minishark","Musket","The Undertaker","Boomstick","Revolver","Handgun","Quad-Barrel Shotgun","Phoenix Blaster","Molten Fury","Hellwing Bow","The Bee's Knees","Star Cannon"],
+      hard: ["Clockwork Assault Rifle","Megashark","Uzi","Shotgun","Onyx Blaster","Tactical Shotgun","Sniper Rifle","Daedalus Stormbow","Flamethrower","Phantom Phoenix","Venus Magnum","Rocket Launcher","Chlorophyte Shotbow","Tsunami","Pulse Bow","Stake Launcher","Stynger","Chain Gun","Xenopopper","Eventide"],
+      lunar: ["Phantasm","Vortex Beater"],
+      post: ["S.D.M.G.","Celebration Mk2"],
+    },
+    magic: {
+      pre: ["Wand of Sparking","Amethyst Staff","Diamond Staff","Thunder Zapper","Magic Missile","Vilethorn","Water Bolt","Book of Skulls","Demon Scythe","Space Gun","Aqua Scepter","Flower of Fire","Flamelash","Bee Gun"],
+      hard: ["Crystal Storm","Golden Shower","Cursed Flames","Sky Fracture","Frost Staff","Meteor Staff","Rainbow Rod","Magnet Sphere","Laser Rifle","Razorblade Typhoon","Bat Scepter","Blizzard Staff","Shadowflame Hex Doll","Inferno Fork","Spectre Staff","Venom Staff","Nimbus Rod","Leaf Blower","Staff of Earth","Heat Ray","Betsy's Wrath"],
+      lunar: ["Nebula Blaze","Nebula Arcanum"],
+      post: ["Last Prism","Lunar Flare"],
+    },
+    summon: {
+      pre: ["Slime Staff","Finch Staff","Flinx Staff","Abigail's Flower","Vampire Frog Staff","Hornet Staff","Imp Staff","Leather Whip","Snapthorn","Spinal Tap"],
+      hard: ["Spider Staff","Queen Spider Staff","Pirate Staff","Sanguine Staff","Blade Staff","Optic Staff","Staff of the Frost Hydra","Firecracker","Cool Whip","Durendal","Deadly Sphere Staff","Pygmy Staff","Raven Staff","Morning Star","Dark Harvest","Tempest Staff","Xeno Staff","Kaleidoscope","Terraprisma"],
+      lunar: ["Stardust Cell Staff","Stardust Dragon Staff"],
+      post: ["Lunar Portal Staff","Rainbow Crystal Staff"],
+    },
+  },
+  // armor: [name, classes ("+" = several), stage]
+  armor: [
+    ["Mining Armor","any","pre"],["Gold Armor","any","pre"],["Platinum Armor","any","pre"],["Ninja Armor","any","pre"],["Gladiator Armor","any","pre"],
+    ["Jungle Armor","magic","pre"],["Meteor Armor","magic","pre"],["Shadow Armor","any","pre"],["Crimson Armor","any","pre"],
+    ["Necro Armor","ranged","pre"],["Fossil Armor","ranged","pre"],["Bee Armor","summon","pre"],["Obsidian Armor","summon","pre"],["Molten Armor","melee","pre"],
+    ["Cobalt Armor","any","hard"],["Palladium Armor","any","hard"],["Mythril Armor","any","hard"],["Orichalcum Armor","any","hard"],["Adamantite Armor","any","hard"],["Titanium Armor","any","hard"],
+    ["Crystal Assassin Armor","any","hard"],["Frost Armor","melee+ranged","hard"],["Forbidden Armor","magic+summon","hard"],["Spider Armor","summon","hard"],
+    ["Squire Armor","melee+summon","hard"],["Monk Armor","melee+summon","hard"],["Huntress Armor","ranged+summon","hard"],["Apprentice Armor","magic+summon","hard"],
+    ["Hallowed Armor","any","hard"],["Chlorophyte Armor","any","hard"],["Turtle Armor","melee","hard"],["Tiki Armor","summon","hard"],
+    ["Valhalla Knight Armor","melee+summon","hard"],["Shinobi Infiltrator Armor","melee+summon","hard"],["Red Riding Armor","ranged+summon","hard"],["Dark Artist Armor","magic+summon","hard"],
+    ["Spooky Armor","summon","hard"],["Shroomite Armor","ranged","hard"],["Spectre Armor","magic","hard"],["Beetle Armor","melee","hard"],
+    ["Solar Flare Armor","melee","post"],["Vortex Armor","ranged","post"],["Nebula Armor","magic","post"],["Stardust Armor","summon","post"],
+  ],
+  accessories: {
+    move: {
+      pre: ["Hermes Boots","Cloud in a Bottle","Blizzard in a Bottle","Sandstorm in a Bottle","Shiny Red Balloon","Bundle of Balloons","Lucky Horseshoe","Aglet","Anklet of the Wind","Flipper","Rocket Boots","Spectre Boots","Lightning Boots","Frostspark Boots","Lava Waders","Terraspark Boots","Frog Leg","Climbing Claws","Shoe Spikes","Tiger Climbing Gear"],
+      hard: ["Master Ninja Gear"], post: [],
+    },
+    wings: {
+      pre: ["Fledgling Wings"], hard: ["Angel Wings","Demon Wings","Fairy Wings","Frozen Wings","Jetpack","Bat Wings","Leaf Wings","Mothron Wings","Beetle Wings","Spectre Wings","Spooky Wings","Steampunk Wings","Hoverboard","Fishron Wings","Betsy's Wings","Empress Wings"],
+      post: ["Solar Wings","Vortex Booster","Nebula Mantle","Stardust Wings","Celestial Starboard"],
+    },
+    combat: {
+      pre: ["Band of Regeneration","Band of Starpower","Shackle","Obsidian Skull","Obsidian Horseshoe","Cobalt Shield","Obsidian Shield","Feral Claws","Nature's Gift","Mana Flower","Celestial Magnet","Celestial Cuffs","Magma Stone","Lava Charm","Shield of Cthulhu","Worm Scarf","Brain of Confusion","Hive Pack","Bone Glove","Royal Gel"],
+      hard: ["Warrior Emblem","Ranger Emblem","Sorcerer Emblem","Summoner Emblem","Avenger Emblem","Destroyer Emblem","Celestial Emblem","Mechanical Glove","Power Glove","Fire Gauntlet","Cross Necklace","Star Veil","Philosopher's Stone","Charm of Myths","Ankh Charm","Ankh Shield","Frozen Turtle Shell","Paladin's Shield","Papyrus Scarab","Necromantic Scroll","Magic Quiver","Stalker's Quiver","Arcane Flower","Sniper Scope","Recon Scope","Moon Stone","Sun Stone","Celestial Stone","Celestial Shell","Yoyo Bag","Soaring Insignia","Pygmy Necklace","Hercules Beetle","Magic Cuffs"],
+      post: ["Gravity Globe"],
+    },
+    info: {
+      pre: ["Depth Meter","Compass","GPS","Gold Watch","Radar","Metal Detector","Lifeform Analyzer","Fish Finder","Cell Phone"],
+      hard: [], post: [],
+    },
+  },
+  pets: { _: {
+    pet: [["Baby Dinosaur","Amber Mosquito"],["Bunny","Carrot"],["Puppy","Dog Whistle"],["Black Cat","Unlucky Yarn"],["Baby Penguin","Fish"],["Pet Lizard","Lizard Egg"],["Turtle","Seaweed"],["Baby Eater","Eater's Bone"],["Baby Hornet","Nectar"],["Zephyr Fish","Zephyr Fish"],["Spider","Spider Egg"],["Eyeball Spring","Eye Spring"],["Chester","Eye Bone"],["Dynamite Kitten","Ball O' Fuse Wire"],["Shadow Mimic","Ornate Shadow Key"],["Hoardagron","Dragon Egg"],["Baby Werewolf","Full Moon Squeaky Toy"],["Estee","Celestial Wand"],["Glommer","Glommer's Flower"],["Baby Face Monster","Bone Rattle"],["Baby Truffle","Strange Glowing Mushroom"],["Baby Skeletron Head","Bone Key"],["Tiki Spirit","Tiki Totem"],["Parrot","Parrot Cracker"],["Sapling","Seedling"],["Cursed Sapling","Cursed Sapling"],["Baby Snowman","Toy Sled"],["Baby Grinch","Baby Grinch's Mischief Whistle"],["Companion Cube","Companion Cube"],["Propeller Gato","Gato Egg"]],
+    light: [["Shadow Orb","Shadow Orb"],["Crimson Heart","Crimson Heart"],["Magic Lantern","Magic Lantern"],["Fairy","Fairy Bell"],["Wisp","Wisp in a Bottle"],["Flickerwick","Creeper Egg"],["Suspicious Looking Eye","Suspicious Looking Tentacle"]],
+  }},
+};
+DATA.npcs = { _: {
+  pre: [["Guide","Always there in a new world"],["Merchant","Have over 50 silver"],["Nurse","Over 100 max health, Merchant moved in"],["Demolitionist","Have an explosive, Merchant moved in"],["Dye Trader","Have a dye or dye ingredient"],["Angler","Wake him up at the Ocean"],["Zoologist","10% Bestiary"],["Dryad","Beat Eye of Cthulhu, Eater/Brain or Skeletron"],["Painter","8 other town NPCs"],["Golfer","Rescue in the Underground Desert"],["Arms Dealer","Have bullets or a gun"],["Stylist","Rescue in a Spider Nest"],["Tavernkeep","Find after beating Eater/Brain"],["Goblin Tinkerer","Rescue in caverns after a Goblin Army"],["Witch Doctor","Beat Queen Bee"],["Clothier","Beat Skeletron"],["Mechanic","Rescue in the Dungeon"],["Party Girl","Random once 20 other NPCs live here"]],
+  hard: [["Wizard","Rescue in the Cavern layer"],["Tax Collector","Purification Powder on a Tortured Soul"],["Truffle","Free house in a surface Mushroom biome"],["Pirate","Beat a Pirate Invasion"],["Steampunker","Beat a mechanical boss"],["Cyborg","Beat Plantera"],["Santa Claus","Beat Frost Legion, at Christmas"],["Princess","Every other town NPC moved in"]],
+  town: [["Town Cat","Cat License"],["Town Dog","Dog License (25% Bestiary)"],["Town Bunny","Bunny License (45% Bestiary)"],["Nerdy Slime","Beat King Slime"],["Squire Slime","Copper Helmet or Shortsword on a slime"],["Clumsy Slime","Pop a Clumsy Balloon Slime"],["Surly Slime","Fish during a Blood Moon"],["Mystic Slime","Purification Powder on a Mystic Frog"],["Elder Slime","Golden Key on the Old Shaking Chest"],["Cool Slime","Shows up during a party"],["Diva Slime","Sparkle Slime Balloon into Shimmer"]],
+}};
+DATA.fishing = { _: {
+  pre: [["Amanita Fungifin","Glowing Mushroom"],["Angelfish","Sky, after a boss"],["Batfish","Underground"],["Bloody Manowar","Crimson"],["Bonefish","Underground"],["Bumblebee Tuna","Honey"],["Bunnyfish","Surface forest"],["Catfish","Surface Jungle"],["Cloudfish","Sky, after a boss"],["Clownfish","Ocean"],["Demonic Hellfish","Caverns"],["Dirtfish","Surface or Underground"],["Dynamite Fish","Surface"],["Eater of Plankton","Corruption"],["Fallen Starfish","Sky or Surface"],["Fishotron","Caverns"],["Guide Voodoo Fish","Caverns"],["Harpyfish","Sky or Surface"],["Infected Scabbardfish","Corruption"],["Jewelfish","Underground"],["Mudfish","Jungle"],["Mutant Flinxfin","Underground Snow"],["Pengfish","Surface Snow"],["Scarab Fish","Desert"],["Scorpio Fish","Desert"],["Slimefish","Surface forest"],["Spiderfish","Underground"],["The Fish of Cthulhu","Sky or Surface"],["Tropical Barracuda","Surface Jungle"],["Tundra Trout","Surface Snow"],["Zombie Fish","Surface forest"]],
+  hard: [["Cap'n Tunabeard","Ocean"],["Cursedfish","Corruption"],["Derpfish","Jungle"],["Fishron","Underground Snow"],["Hungerfish","Caverns"],["Ichorfish","Crimson"],["Mirage Fish","Underground Hallow"],["Pixiefish","Surface Hallow"],["Unicorn Fish","Hallow"],["Wyverntail","Sky"]],
+}};
+// pets: [pet, summoning item, where the item comes from] (terraria.wiki.gg, incl. 1.4.5)
+DATA.pets = { _: {
+  pet: [["Baby Dinosaur","Amber Mosquito","Extractinator"],["Baby Eater","Eater's Bone","Eater of Worlds"],["Baby Face Monster","Bone Rattle","Brain of Cthulhu"],["Baby Grinch","Baby Grinch's Mischief Whistle","Ice Queen (Frost Moon)"],["Baby Hornet","Nectar","Queen Bee"],["Baby Imp","Slice of Hell Cake","Shadow Chests; Obsidian Crates"],["Baby Penguin","Fish","Frozen Chests; Frozen Crates"],["Baby Red Panda","Bamboo Leaf","Traveling Merchant"],["Baby Skeletron Head","Bone Key","Dungeon Guardian"],["Baby Snowman","Toy Sled","Ice Mimic"],["Baby Truffle","Strange Glowing Mushroom","Sold by Truffle"],["Baby Werewolf","Full Moon Squeaky Toy","Sold by Zoologist"],["Bernie","Bernie's Button","Sold by Princess"],["Black Cat","Unlucky Yarn","Goodie Bag (Halloween)"],["Blue Chicken","Blue Chicken Egg","Traveling Merchant"],["Bunny","Carrot","Collector's Edition starting item"],["Caveling Gardener","Glow Tulip","Found as a plant underground"],["Cenaxe","Faecorn","Rare from shaking trees"],["Chester","Eye Bone","Deerclops"],["Companion Cube","Companion Cube","Traveling Merchant"],["Cursed Sapling","Cursed Sapling","Mourning Wood"],["The Dirtiest Block","Dirt Block","Rare when digging dirt"],["Dynamite Kitten","Ball O' Fuse Wire","Sold by Zoologist"],["Estee","Celestial Wand","Traveling Merchant"],["Eyeball Spring","Eye Spring","Eyezor (Solar Eclipse)"],["Faun","Beguiling Lyre","Iron and Mythril Crates"],["Fennec Fox","Exotic Chew Toy","Traveling Merchant"],["Friendly Boulder","Friendly Boulder","From Boulders"],["Friendly Rainbow Boulder","Friendly Rainbow Boulder","Friendly Boulder in Shimmer"],["Glittery Butterfly","Bedazzled Nectar","Traveling Merchant"],["Glommer","Glommer's Flower","Derpling"],["Hoardagron","Dragon Egg","Dark Mage"],["Junimo","Stardrop","Dryad purifying a Joja Cola"],["Lil' Harpy","Birdie Rattle","Traveling Merchant"],["Lizard","Lizard Egg","Lihzahrds / Flying Snakes"],["Parrot","Parrot Cracker","Pirates"],["Pig Man","Monster Meat","Corruption and Crimson enemies"],["Plantero","Mud Bud","Sold by Zoologist"],["Propeller Gato","Gato Egg","Dark Mage"],["Puppy","Dog Whistle","Presents (Christmas)"],["Pufferfish","Puffer Shrimp","Crafted: Pufferfish + Shrimp"],["Sapling","Seedling","Plantera"],["Spider","Spider Egg","Pumpking"],["Shadow Mimic","Ornate Shadow Key","Shadow Chests; Obsidian Crates"],["Shark Pup","Shark Bait","Water Chests; Ocean Crates"],["Spiffo","Spiffo Plush","Zombies"],["Squashling","Magical Pumpkin Seed","Pumpkins"],["Sugar Glider","Eucalyptus Sap","Rare from shaking trees"],["Swarm Biter","Swarm Grenade","Zoologist during a party"],["Tiki Spirit","Tiki Totem","Sold by Witch Doctor"],["Turtle","Seaweed","Ivy Chests; Jungle Crates"],["Volt Bunny","Lightning Carrot","Sold by Zoologist"],["Zephyr Fish","Zephyr Fish","Fishing"]],
+  light: [["Shadow Orb","Shadow Orb","Shadow Orbs; Corrupt Crates"],["Crimson Heart","Crimson Heart","Crimson Hearts; Crimson Crates"],["Magic Lantern","Magic Lantern","Skeleton Merchant"],["Fairy","Fairy Bell","Crafted: Bell, Pixie Dust, Souls"],["Flickerwick","Creeper Egg","Ogre (Old One's Army)"],["Wisp","Wisp in a Bottle","Armored Bones (Dungeon)"],["Suspicious Looking Eye","Suspicious Looking Tentacle","Moon Lord Treasure Bag (Expert)"]],
+}};
+// mounts: [mount, summoning item, where it comes from]
+DATA.mounts = { _: {
+  pre: [["Slime","Slimy Saddle","King Slime"],["Bee","Honeyed Goggles","Queen Bee"],["Turtle","Hardy Saddle","Golden / Titanium Crates"],["Bunny","Fuzzy Carrot","Angler reward (after 5 quests)"],["Pogo Stick","Pogo Stick","Sold by Party Girl"],["Golf Cart","Golf Cart Keys","Sold by Golfer"],["Flamingo","Mollusk Whistle","Sold by Zoologist (25% Bestiary)"],["Painted Horse","Dusty Rawhide Saddle","Sold by Zoologist (30% Bestiary)"],["Majestic Horse","Royal Gilded Saddle","Sold by Zoologist (30% Bestiary)"],["Dark Horse","Black Studded Saddle","Sold by Zoologist (30% Bestiary)"],["Lava Shark","Superheated Blood","Obsidian / Hellstone Crates"],["Velociraptor","Slasher's Mysterious Skull","Crafted: Sturdy Fossil, Amber, Fallen Stars"],["Rat","Cursed Piper Flute","Ivy Chests"],["Blue Roller Skates","Blue Roller Skates","Traveling Merchant"],["Green Roller Skates","Green Roller Skates","Skeleton Merchant"],["Classic Roller Skates","Classic Roller Skates","Skeleton Merchant"],["Party Roller Skates","Party Roller Skates","Skeleton Merchant"],["Chillet","Chillet",""],["Chillet Ignis","Chillet Ignis",""]],
+  hard: [["Trusty Chillet","Little Kinship Peach","Upgrade for the Chillet"],["Trusty Chillet Ignis","Little Kinship Peach","Upgrade for the Chillet Ignis"],["Basilisk","Ancient Horn","Basilisks (Desert)"],["Wolf","Lilith's Necklace","Wolves (Snow)"],["Unicorn","Blessed Apple","Unicorns (Hallow)"],["Pigron","Scaly Truffle","Fishing underground (Hallow, evil or Ice)"],["Bat","Amulet of the Night","Vampires (Solar Eclipse)"],["Pixie","Enchanted Pixie Dust","Pixies, after a mech boss"],["Winged Slime","Gelatinous Pillion","Queen Slime"],["Rudolph","Reindeer Bells","Ice Queen (Frost Moon)"],["Scutlix","Brain Scrambler","Scutlix Gunners (Martian Madness)"],["UFO","Cosmic Car Key","Martian Saucer"],["Witch's Broom","Witch's Broom","Mourning Wood (Expert)"],["Cute Fishron","Shrimpy Truffle","Duke Fishron Treasure Bag (Expert)"],["Drill","Drill Containment Unit","Crafted"]],
+  carts: [["Minecart","Minecart","Crafted: 15 Iron Bar + 10 Wood (Anvil)"],["Mechanical Cart","Minecart Upgrade Kit","Sold by Mechanic"],["Desert Minecart","Desert Minecart","Sandstone Chests"],["Minecarp","Minecarp","Angler quest reward"],["Bee Minecart","Bee Minecart","Ivy Chests"],["Ladybug Minecart","Ladybug Minecart","Living Wood Chests"],["Pigron Minecart","Pigron Minecart",""],["Sunflower Minecart","Sunflower Minecart","Living Wood Chests"],["Demonic Hellcart","Demonic Hellcart","Shadow Chests; Obsidian Crates"],["Shroom Minecart","Shroom Minecart","Mushroom Chests"],["Amethyst Minecart","Amethyst Minecart","Crafted: Minecart + Large Amethyst"],["Topaz Minecart","Topaz Minecart","Crafted: Minecart + Large Topaz"],["Sapphire Minecart","Sapphire Minecart","Crafted: Minecart + Large Sapphire"],["Emerald Minecart","Emerald Minecart","Crafted: Minecart + Large Emerald"],["Ruby Minecart","Ruby Minecart","Crafted: Minecart + Large Ruby"],["Diamond Minecart","Diamond Minecart","Crafted: Minecart + Large Diamond"],["Amber Minecart","Amber Minecart","Crafted: Minecart + Large Amber"],["Beetle Minecart","Beetle Minecart","Crafted: Minecart + 8 Beetle Husk"],["Meowmere Minecart","Meowmere Minecart","Moon Lord"],["Party Wagon","Party Wagon","Sold by Party Girl"],["The Dutchman","The Dutchman",""],["Steampunk Minecart","Steampunk Minecart","Sold by Steampunker"],["Coffin Minecart","Coffin Minecart","Crafted: Iron Bar, Wood, Rotten Chunk/Vertebra, Ecto Mist"],["Digging Molecart","Digging Molecart","Sold by Zoologist (25% Bestiary)"],["Fart Kart","Fart Kart","Crafted: Minecart + Whoopie Cushion"],["Terra Fart Kart","Terra Fart Kart","Crafted: Fart Kart + Terra Toilet"]],
+}};
+// crafting stations (terraria.wiki.gg Crafting_stations): [name, what it's for]
+GROUPS.themed = { label: "Furniture-set stations", c: "var(--gold)" };
+DATA.stations = { _: {
+  pre: [["Work Bench","Basic furniture and walls"],["Table and Chair","Needed for some furniture recipes"],["Furnace","Bars from ore, glass, bricks"],["Iron or Lead Anvil","Tools, weapons and armor"],["Sawmill","Themed furniture"],["Placed Bottle","Potions"],["Alchemy Table","Same recipes as a bottle, uses fewer ingredients"],["Loom","Silk and cloth items"],["Cooking Pot or Cauldron","Food"],["Keg","Ale"],["Teapot","Teacups"],["Tinkerer's Workshop","Combines accessories"],["Imbuing Station","Weapon flasks"],["Dye Vat","Dyes and paints"],["Heavy Assembler","Statues and decorations"],["Hellforge","Hellstone Bars"],["Demon or Crimson Altar","Boss summons (found in the world)"],["Extractinator","Turns Silt and Slush into ores and coins"]],
+  hard: [["Mythril or Orichalcum Anvil","Hardmode weapons, armor and wings"],["Adamantite or Titanium Forge","Adamantite and Titanium Bars"],["Bookcase","Spell tomes like Crystal Storm"],["Crystal Ball","Endless Quiver and more"],["Autohammer","Shroomite Bars"],["Ancient Manipulator","Endgame items from Lunar Fragments"],["Blend-O-Matic","Asphalt Blocks"],["Meat Grinder","Flesh and Lesion Blocks"],["Chlorophyte Extractinator","Better Extractinator"]],
+  themed: [["Living Loom","Living Wood furniture"],["Sky Mill","Skyware and Cloud furniture"],["Bone Welder","Bone and Gothic furniture"],["Glass Kiln","Glass furniture"],["Honey Dispenser","Honey furniture"],["Ice Machine","Frozen and Snow furniture"],["Solidifier","Slime furniture"],["Decay Chamber","Lesion furniture"],["Flesh Cloning Vat","Flesh furniture"],["Steampunk Boiler","Steampunk furniture"],["Lihzahrd Furnace","Lihzahrd furniture"]],
+}};
+for (const k in DATA.stations._) for (const e of DATA.stations._[k]) { e[2] = e[1]; e[1] = undefined; }
+// summon items: what you need in hand to fight each boss or start each event
+const SUMMONS = {
+  "King Slime": "Slime Crown", "Eye of Cthulhu": "Suspicious Looking Eye", "Eater of Worlds": "Worm Food", "Brain of Cthulhu": "Bloody Spine",
+  "Queen Bee": "Abeemination", "Deerclops": "Deer Thing", "Wall of Flesh": "Guide Voodoo Doll", "Queen Slime": "Gelatin Crystal",
+  "The Twins": "Mechanical Eye", "The Destroyer": "Mechanical Worm", "Skeletron Prime": "Mechanical Skull", "Plantera": "Plantera's Bulb",
+  "Golem": "Lihzahrd Power Cell", "Duke Fishron": "Truffle Worm", "Empress of Light": "Prismatic Lacewing", "Moon Lord": "Celestial Sigil",
+  "Goblin Army": "Goblin Battle Standard", "Pirate Invasion": "Pirate Map", "Frost Legion": "Snow Globe", "Solar Eclipse": "Solar Tablet",
+  "Pumpkin Moon": "Pumpkin Moon Medallion", "Frost Moon": "Naughty Present", "Old One's Army": "Eternia Crystal",
+};
+// furniture sets (terraria.wiki.gg Furniture_sets, 65): [set, main material]
+DATA.furniture = { _: {
+  wood: [["Wooden","Wood"],["Rich Mahogany","Rich Mahogany"],["Boreal Wood","Boreal Wood"],["Palm Wood","Palm Wood"],["Ebonwood","Ebonwood"],["Shadewood","Shadewood"],["Ash Wood","Ash Wood"],["Pearlwood","Pearlwood"],["Dynasty","Dynasty Wood"],["Spooky","Spooky Wood"],["Pine"],["Feywood"],["Office"],["Living Wood","Living Wood"],["Bamboo","Bamboo"]],
+  block: [["Cactus","Cactus"],["Pumpkin","Pumpkin"],["Cloud","Cloud"],["Mushroom","Glowing Mushroom"],["Granite","Smooth Granite Block"],["Marble","Smooth Marble Block"],["Sandstone","Smooth Sandstone Block"],["Stone","Gray Brick"],["Snow","Snow Block"],["Frozen","Ice Block"],["Reef","Reef Block"],["Skyware","Sunplate Block"],["Duskware","Moonplate Block"],["Flinx Fur","Flinx Fur Block"],["Harpy","Harpy Block"],["Meteorite","Meteorite Brick"],["Demonite","Demonite Brick"],["Crimtane","Crimtane Brick"],["Hallowed","Hallowed Brick"],["Lesion","Lesion Block"],["Flesh","Flesh Block"],["Crystal","Crystal Block"],["Bone","Bone Block"],["Gothic","Gothic Brick"],["Glass","Glass"],["Balloon","Silly Balloons"],["Slime","Slime Block"],["Honey","Honey Block"],["Spider","Spider Nest Block"],["Easter","Easter Block"],["Boulder","Boulder Block"],["Forbidden","Forbidden Block"],["Aquarium","Aquarium Block"],["Fallen Star","Fallen Star Block"],["Spike","Spike Block"],["Librarian","Librarian Block"],["Jellyfish","Jellyfish Block"],["Aetherium","Aetherium Brick"],["Steampunk","Cog"],["Lihzahrd","Lihzahrd Brick"],["Martian","Martian Conduit Plating"],["Solar","Solar Brick"],["Vortex","Vortex Brick"],["Nebula","Nebula Brick"],["Stardust","Stardust Brick"]],
+  found: [["Obsidian","Found in the Underworld"],["Blue Dungeon","Found in the Dungeon"],["Green Dungeon","Found in the Dungeon"],["Pink Dungeon","Found in the Dungeon"],["Golden","Dropped by Pirates"]],
+}};
+for (const k of ["wood","block"]) for (const e of DATA.furniture._[k]) if (e[1]) { e[2] = "Made from " + e[1]; e[1] = undefined; }
+for (const e of DATA.furniture._.found) { e[2] = e[1]; e[1] = undefined; }
+GROUPS.wood = { label: "Wood sets", c: "var(--pre)" };
+GROUPS.block = { label: "Block and brick sets", c: "var(--post)" };
+GROUPS.found = { label: "Found in the world", c: "var(--gold)" };
+const BANNER_EVIL = {};
+// enemy banners (terraria.wiki.gg Banners_(enemy), 286 obtainable). "Group|kind|names" where kind = pre / hard / event
+const BANNER_TEXT = `Slimes|pre|Blue Slime, Green Slime, Purple Slime, Pinky, Umbrella Slime, Red Slime, Yellow Slime, Black Slime, Mother Slime, Jungle Slime, Spiked Jungle Slime, Ice Slime, Spiked Ice Slime, Sand Slime, Lava Slime, Dungeon Slime, Shimmer Slime
+Slimes (Hardmode)|hard|Toxic Sludge, Corrupt Slime, Slimer, Crimslime, Gastropod, Illuminant Slime, Rainbow Slime
+Surface|pre|Bird, Bunny, Goldfish, Zombie, Demon Eye, Goblin Scout, Gnome, Harpy
+Ocean|pre|Crab, Pink Jellyfish, Shark, Sea Snail, Squid
+Surface (Hardmode)|hard|Wraith, Possessed Armor, Wandering Eye, Werewolf, Wyvern, Orca
+Cavern|pre|Skeleton, Cave Bat, Blue Jellyfish, Worm, Cochineal Beetle, Crawdad, Giant Shelly, Salamander, Undead Miner, Nymph, Tim
+Cavern (Hardmode)|hard|Armored Skeleton, Giant Bat, Green Jellyfish, Skeleton Archer, Angler Fish, Mimic, Rock Golem, Rune Wizard
+Granite Cave|pre|Granite Elemental, Granite Golem
+Marble Cave|pre|Hoplite
+Marble Cave (Hardmode)|hard|Medusa
+Spider Nest|pre|Wall Creeper
+Spider Nest (Hardmode)|hard|Black Recluse
+Glowing Mushroom|pre|Spore Bat, Spore Skeleton, Spore Zombie, Anomura Fungus, Mushi Ladybug, Fungi Bulb
+Glowing Mushroom (Hardmode)|hard|Fungo Fish
+Snow|pre|Penguin, Frozen Zombie, Ice Bat, Snow Flinx, Undead Viking, Cyan Beetle
+Snow (Hardmode)|hard|Wolf, Ice Elemental, Ice Tortoise, Icy Merman, Armored Viking, Pigron
+Jungle|pre|Jungle Bat, Snatcher, Piranha, Hornet, Man Eater, Lac Beetle, Doctor Bones
+Jungle (Hardmode)|hard|Derpling, Giant Flying Fox, Giant Tortoise, Angry Trapper, Arapaima, Moss Hornet, Jungle Creeper, Moth
+Temple|hard|Lihzahrd, Flying Snake
+Desert|pre|Vulture, Antlion, Antlion Larva, Antlion Charger, Antlion Swarmer, Tomb Crawler
+Desert (Hardmode)|hard|Mummy, Basilisk, Ghoul, Lamia, Sand Poacher, Dune Splicer, Desert Spirit
+Underworld|pre|Hellbat, Fire Imp, Demon, Bone Serpent
+Underworld (Hardmode)|hard|Lava Bat, Red Devil
+Dungeon|pre|Angry Bones, Dark Caster, Librarian Skeleton, Cursed Skull, Water Bolt Mimic
+Dungeon (Hardmode)|hard|Blue Armored Bones, Rusty Armored Bones, Hell Armored Bones, Necromancer, Ragged Caster, Diabolist, Skeleton Commando, Skeleton Sniper, Tactical Skeleton, Bone Lee, Dungeon Spirit, Giant Cursed Skull, Paladin
+Corruption|pre|Eater of Souls, Devourer
+Corruption (Hardmode)|hard|Corruptor, Clinger, World Feeder, Cursed Hammer, Corrupt Mimic, Dark Mummy
+Crimson|pre|Crimera, Face Monster, Blood Crawler
+Crimson (Hardmode)|hard|Herpling, Blood Feeder, Blood Jelly, Floaty Gross, Ichor Sticker, Crimson Axe, Crimson Mimic, Blood Mummy
+Hallow|hard|Pixie, Unicorn, Illuminant Bat, Chaos Elemental, Enchanted Sword, Hallowed Mimic, Light Mummy
+Meteorite|pre|Meteor Head
+Rain & Blizzard|event|Flying Fish, Raincoat Zombie
+Rain & Blizzard (Hardmode)|event|Angry Nimbus, Ice Golem
+Windy Day|event|Angry Dandelion
+Blood Moon|event|Blood Zombie, Drippler, Corrupt Bunny, Corrupt Goldfish, Corrupt Penguin, Vicious Bunny, Vicious Goldfish, Vicious Penguin, The Groom, The Bride, Wandering Eye Fish, Zombie Merman
+Blood Moon (Hardmode)|event|Clown, Blood Eel, Hemogoblin Shark, Blood Squid, Dreadnautilus
+Goblin Army|event|Goblin Peon, Goblin Thief, Goblin Warrior, Goblin Archer, Goblin Sorcerer
+Goblin Army (Hardmode)|event|Goblin Warlock
+Sandstorm|event|Angry Tumbler
+Sandstorm (Hardmode)|event|Sand Shark, Bone Biter, Flesh Reaver, Crystal Thresher, Sand Elemental
+Halloween|event|Raven, Ghost
+Halloween (Hardmode)|event|Hoppin' Jack
+Pirate Invasion|event|Parrot, Pirate Deckhand, Pirate Corsair, Pirate Deadeye, Pirate Crossbower, Pirate Captain
+Solar Eclipse|event|Frankenstein, Swamp Thing, The Possessed, Creature From The Deep, Fritz, Vampire, Eyezor, Reaper, Butcher, Deadly Sphere, Dr. Man Fly, Psycho, Nailhead, Mothron
+Frost Legion|event|Mister Stabby, Snow Balla, Snowman Gangsta
+Pumpkin Moon|event|Scarecrow, Splinterling, Hellhound, Poltergeist, Headless Horseman
+Frost Moon|event|Zombie Elf, Gingerbread Man, Elf Archer, Nutcracker, Flocko, Elf Copter, Krampus, Yeti, Present Mimic
+Martian Madness|event|Martian Gray Grunt, Martian Ray Gunner, Martian Brain Scrambler, Martian Scutlix Gunner, Scutlix, Martian Gigazapper, Martian Officer, Martian Engineer, Martian Tesla Turret, Martian Drone, Martian Walker
+Lunar Events|event|Blue Cultist Archer, Lunatic Devotee, Corite, Crawltipede, Drakomire, Drakomire Rider, Selenian, Sroller, Alien Larva, Alien Hornet, Alien Queen, Storm Diver, Vortexian, Brain Suckler, Evolution Beast, Nebula Floater, Predictor, Flow Invader, Milkyway Weaver, Mini Star Cell, Star Cell, Stargazer, Twinkle Popper
+Old One's Army|event|Etherian Goblin, Etherian Goblin Bomber, Etherian Javelin Thrower, Etherian Wyvern, Old One's Skeleton
+Old One's Army (Hardmode)|event|Kobold, Drakin, Kobold Glider, Wither Beast, Etherian Lightning Bug`;
+DATA.banners = {};
+const BANNER_COLOR = { pre: "var(--pre)", hard: "var(--hard)", event: "var(--event)" };
+for (const line of BANNER_TEXT.split("\n")) {
+  const [g, kind, names] = line.split("|");
+  const key = "bn-" + g.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  GROUPS[key] = { label: g, c: BANNER_COLOR[kind] };
+  CATS.banners.groups.push(key);
+  (DATA.banners[kind] = DATA.banners[kind] || {})[key] = names.split(", ").map(n => [n + " Banner"]);
+  if (g.startsWith("Corruption")) for (const n of names.split(", ")) BANNER_EVIL[n + " Banner"] = "corruption";
+  if (g.startsWith("Crimson")) for (const n of names.split(", ")) BANNER_EVIL[n + " Banner"] = "crimson";
+}
+// boss prep (terraria.wiki.gg boss pages + strategy guides)
+const BOSS_PREP = {
+  "King Slime": { summon: "Slime Crown, anywhere. Also spawns during Slime Rain.", arena: "Rows of platforms, or a narrow tunnel with gaps.", buffs: "Ironskin, Regeneration, Swiftness, food.", tip: "He teleports, so keep moving. Piercing weapons hit his minions too." },
+  "Eye of Cthulhu": { summon: "Suspicious Looking Eye at night.", arena: "Screen-sized rows of platforms with torches, or long flat ground.", buffs: "Regeneration, Ironskin, Swiftness, Archery for bows, food.", ready: "Gold/Platinum or Demonite/Crimtane armor.", tip: "Dodge the charges. In phase 2 he charges faster; hit him between dashes." },
+  "Eater of Worlds": { summon: "Worm Food in the Corruption, or break 3 Shadow Orbs.", arena: "Tall platform arena over the Corruption.", buffs: "Ironskin, Regeneration, Hunter, Thorns.", ready: "200+ HP (300+ in Expert). Gold/Platinum armor.", tip: "It leaves if you leave the Corruption. Piercing weapons shred the segments." },
+  "Brain of Cthulhu": { summon: "Bloody Spine in the Crimson, or break 3 Crimson Hearts.", arena: "Five layers of platforms inside the Crimson.", buffs: "Ironskin, Swiftness, Regeneration, class potion.", ready: "200+ HP. Gold/Platinum armor.", tip: "Kill the 20 Creepers first. In phase 2 the real Brain is the solid one." },
+  "Queen Bee": { summon: "Break a Larva in a Bee Hive, or use an Abeemination in the Jungle.", arena: "Inside the hive or the Underground Jungle, platforms every 5 blocks.", buffs: "Ironskin, Endurance, Regeneration, Swiftness, Honey.", ready: "Molten, Crimson or Obsidian armor.", tip: "She gets much stronger outside the Jungle. Watch for her charge." },
+  "Deerclops": { summon: "Deer Thing in the Snow biome. Can also spawn in a blizzard.", arena: "Big flat snow area, platforms about 6 blocks up.", buffs: "Warmth, Ironskin, Endurance, Regeneration, Swiftness.", ready: "260–280+ HP, Gold/Platinum armor. A Hand Warmer helps.", tip: "Ice spikes freeze you. Don't stand right under him." },
+  "Skeletron": { summon: "Talk to the Old Man at the Dungeon at night and choose Curse.", arena: "Outside the Dungeon entrance, with room to move up and down.", buffs: "Ironskin, Endurance, Regeneration, Swiftness.", ready: "400 HP recommended (almost required in Expert).", tip: "Kill both hands first. Dodge the spin. He becomes deadly at dawn." },
+  "Wall of Flesh": { summon: "Throw a Guide Voodoo Doll into lava in the Underworld.", arena: "A hellbridge 1000+ blocks long.", buffs: "Ironskin, Endurance, Regeneration, Swiftness, Obsidian Skin.", ready: "400 HP.", tip: "Stay ahead of the wall. Kill The Hungry first. Beating him starts Hardmode." },
+  "Queen Slime": { summon: "Gelatin Crystal in the Hallow.", arena: "A long platform skybridge (her bouncing shots fall through).", buffs: "Regeneration, Endurance, Lifeforce, Ironskin, Gravitation.", ready: "Titanium/Adamantite, Frost or Hallowed armor.", tip: "Kill her minion slimes first. She grows wings at half health." },
+  "The Twins": { summon: "Mechanical Eye at night.", arena: "A long skybridge, platform arena or minecart track.", buffs: "Regeneration, Endurance, Ironskin, Swiftness, Wrath/Rage.", ready: "Wings and good boots. Lifeforce helps.", tip: "Focus one eye first (usually Spazmatism). They're immune to poison." },
+  "The Destroyer": { summon: "Mechanical Worm at night.", arena: "A tall platform arena, or a sky box about 150 blocks up.", buffs: "Regeneration, Endurance, Lifeforce, Ironskin, Wrath/Rage.", tip: "Piercing weapons are great. Kill the Probes; they drop hearts. Avoid the head." },
+  "Skeletron Prime": { summon: "Mechanical Skull at night.", arena: "Rows of platforms about 50 blocks long, no ceiling.", buffs: "Greater Healing, Swiftness, Ironskin, Regeneration, Wrath/Rage.", ready: "Titanium/Adamantite or Frost armor. Cobalt Shield.", tip: "Kill the laser arm first. Dodge the spin diagonally." },
+  "Plantera": { summon: "Break Plantera's Bulb in the Underground Jungle (after all 3 mech bosses).", arena: "A widened Jungle cave with platforms, or a long tunnel.", buffs: "Ironskin, Endurance, Regeneration, Lifeforce, Wrath/Rage.", ready: "500 HP. Hallowed, Chlorophyte, Turtle or Spider armor.", tip: "She gets much stronger if you leave the Underground Jungle." },
+  "Golem": { summon: "Lihzahrd Power Cell at the altar in the Jungle Temple.", arena: "A platform row 25–30 blocks up; Golem can't jump that high.", buffs: "Ironskin, Endurance, Regeneration, Lifeforce, Obsidian Skin.", tip: "The head's fireballs set you on fire. The body is the last part to beat." },
+  "Duke Fishron": { summon: "Fish in the Ocean with Truffle Worm bait.", arena: "A minecart loop or platform rows above the Ocean.", buffs: "Inferno, Regeneration, Ironskin, Endurance, Wrath/Rage.", ready: "Best after Golem. Chlorophyte, Shroomite or Spectre gear.", tip: "He enrages if you leave the Ocean. Move sideways to his charges." },
+  "Empress of Light": { summon: "Kill a Prismatic Lacewing at night in the surface Hallow (after Plantera).", arena: "A long skybridge or platform rows 15–25 tiles apart.", buffs: "Lifeforce, Ironskin, Regeneration, Endurance, Wrath.", ready: "Best after Golem. Wings are a must.", tip: "Fight at night: in daytime her attacks kill in one hit. Dodge dashes by moving down." },
+  "Lunatic Cultist": { summon: "Kill the four cultists at the Dungeon entrance (after Golem).", arena: "A simple platform arena; your Skeletron arena works.", buffs: "Obsidian Skin, Regeneration, Endurance, Ironskin, Wrath/Rage.", tip: "Hit the real Cultist to clear the copies. Beating him starts the Lunar Events." },
+  "Moon Lord": { summon: "Celestial Sigil, or beat all four Celestial Pillars.", arena: "An asphalt skybridge 700–1000 blocks long, or infinite flight.", buffs: "Super Healing, Regeneration, Endurance, Lifeforce, Ironskin, Wrath/Rage.", ready: "Max HP. Beetle, Shroomite, Spectre or Spooky armor.", tip: "Watch the top eye: it charges a big laser. Keep moving." },
+};
+// Master Mode pets and mounts (shared check marks with the Expert & Master tab)
+const MASTER_PETS = [["Slime Prince","Royal Delight","King Slime"],["Suspicious Eye","Suspicious Grinning Eye","Eye of Cthulhu"],["Eater of Worms","Writhing Remains","Eater of Worlds"],["Spider Brain","Brain in a Jar","Brain of Cthulhu"],["Honey Bee","Sparkling Honey","Queen Bee"],["Tiny Deerclops","Deerclops Eyeball","Deerclops"],["Skeletron Jr.","Possessed Skull","Skeletron"],["Slime Princess","Regal Delicacy","Queen Slime"],["Slime Royals","Resplendent Dessert","Crafted: Royal Delight + Regal Delicacy"],["Rez and Spaz","Pair of Eyeballs","The Twins"],["Destroyer-Lite","Deactivated Probe","The Destroyer"],["Mini Prime","Robotic Skull","Skeletron Prime"],["Plantera Seedling","Plantera Seedling","Plantera"],["Tiny Fishron","Pork of the Sea","Duke Fishron"],["Phantasmal Dragon","Tablet Fragment","Lunatic Cultist"],["Moonling","Piece of Moon Squid","Moon Lord"],["Baby Ogre","Ogre's Club","Ogre"],["Itsy Betsy","Betsy's Egg","Betsy"],["Everscream Sapling","Shrub Star","Everscream"],["Ice Queen","Frozen Crown","Ice Queen"],["Alien Skater","Cosmic Skateboard","Martian Saucer"],["Jack O' Lantern (light)","Pumpkin Scented Candle","Pumpking"],["Toy Golem (light)","Guardian Golem","Golem"],["Fairy Princess (light)","Jewel of Light","Empress of Light"]];
+const MASTER_MOUNTS = [["Book","Dark Mage's Tome","Dark Mage"],["Goat","Goat Skull","Wall of Flesh"],["Pirate Ship","The Black Spot","Flying Dutchman"],["Tree","Hexxed Branch","Mourning Wood"],["Santank","Toy Tank","Santa-NK1"]];
+// achievements (terraria.wiki.gg, 137 total incl. 1.4.5): Category|Name|how
+const ACH_TEXT = `Slayer|Eye on You|Defeat Eye of Cthulhu
+Explorer|No Hobo|Get your first town NPC into a house
+Collector|Timber!!|Obtain any wood
+Collector|Stop! Hammer Time!|Obtain your first hammer
+Explorer|Ooo! Shiny!|Mine your first ore
+Explorer|Heart Breaker|Break a Life Crystal
+Collector|Heavy Metal|Obtain an Iron or Lead Anvil
+Explorer|I Am Loot!|Open a Gold Chest
+Collector|Star Power|Consume a Mana Crystal
+Collector|Hold on Tight!|Equip a grappling hook
+Explorer|Smashing, Poppet!|Smash a Shadow Orb or Crimson Heart
+Slayer|Worm Fodder|Defeat Eater of Worlds
+Slayer|Mastermind|Defeat Brain of Cthulhu
+Explorer|Where's My Honey?|Enter a Bee Hive
+Slayer|Sting Operation|Defeat Queen Bee
+Slayer|Boned|Defeat Skeletron
+Explorer|Dungeon Heist|Unlock a Gold Chest in the Dungeon
+Explorer|It's Getting Hot in Here|Reach the Underworld
+Collector|Miner for Fire|Craft a Molten Pickaxe
+Slayer|Still Hungry|Defeat Wall of Flesh
+Explorer|It's Hard!|Enter Hardmode
+Explorer|Begone, Evil!|Smash an altar in Hardmode
+Explorer|Extra Shiny!|Mine your first Hardmode ore
+Collector|Head in the Clouds|Equip wings
+Collector|Like a Boss|Obtain a boss-summoning item
+Slayer|Buckets of Bolts|Defeat all three mechanical bosses
+Collector|Drax Attax|Craft a Drax or Pickaxe Axe
+Explorer|Photosynthesis|Mine Chlorophyte Ore
+Explorer|Get a Life|Consume a Life Fruit
+Slayer|The Great Southern Plantkill|Defeat Plantera
+Collector|Temple Raider|Open the Jungle Temple door
+Slayer|Lihzahrdian Idol|Defeat Golem
+Explorer|Robbing the Grave|Rare drop from a post-Plantera Dungeon enemy
+Explorer|Big Booty|Open a Biome Chest
+Slayer|Fish Out of Water|Defeat Duke Fishron
+Slayer|Obsessive Devotion|Defeat Lunatic Cultist
+Slayer|Star Destroyer|Defeat all four Celestial Pillars
+Slayer|Champion of Terraria|Defeat Moon Lord
+Explorer|Bloodbath|Survive a Blood Moon
+Slayer|Slippery Shinobi|Defeat King Slime
+Slayer|Goblin Punter|Defeat a Goblin Army
+Slayer|Walk the Plank|Defeat a Pirate Invasion
+Explorer|Kill the Sun|Survive a Solar Eclipse
+Slayer|Do You Want to Slay a Snowman?|Defeat the Frost Legion
+Slayer|Tin-Foil Hatter|Defeat a Martian Invasion
+Slayer|Baleful Harvest|Reach wave 15 of a Pumpkin Moon
+Slayer|Ice Scream|Reach wave 15 of a Frost Moon
+Explorer|Sticky Situation|Defeat King Slime during Slime Rain
+Challenger|Real Estate Agent|House every town NPC
+Challenger|Not the Bees!|Fire the Bee Gun in full Bee armor
+Explorer|Jeepers Creepers|Enter a Spider Nest
+Explorer|Funkytown|Find a surface Glowing Mushroom biome
+Explorer|Into Orbit|Reach Space
+Explorer|Rock Bottom|Reach the bottom of the Underworld
+Challenger|Mecha Mayhem|Fight all three mech bosses at once
+Challenger|Gelatin World Tour|Defeat every kind of slime
+Collector|Fashion Statement|Fill all social slots
+Slayer|Vehicular Manslaughter|Run over an enemy with a minecart
+Challenger|Bulldozer|Mine 10,000 tiles
+Slayer|There are Some Who Call Him...|Defeat Tim
+Slayer|Deceiver of Fools|Defeat a Nymph
+Collector|Sword of the Hero|Obtain a Terra Blade
+Challenger|Lucky Break|Survive a fall with under 10% health
+Challenger|Throwing Lines|Throw a yoyo
+Collector|Dye Hard|Fill all dye slots
+Collector|Sick Throw|Obtain the Terrarian
+Challenger|The Frequent Flyer|Spend over 1 gold on Nurse healing
+Collector|The Cavalry|Equip a mount
+Collector|Completely Awesome|Obtain a Minishark
+Slayer|Til Death...|Defeat The Groom
+Slayer|Archaeologist|Defeat Doctor Bones
+Slayer|Pretty in Pink|Defeat Pinky
+Challenger|Rainbows and Unicorns|Fire a Rainbow Gun on a Unicorn mount
+Challenger|You and What Army?|Have nine minions at once
+Collector|Prismancer|Obtain a Rainbow Rod
+Explorer|It Can Talk?!|Truffle moves into a mushroom house
+Explorer|Watch Your Step!|Get killed by a trap
+Challenger|Marathon Medalist|Travel 26.2 miles on foot
+Collector|Glorious Golden Pole|Get the Golden Fishing Rod from the Angler
+Challenger|Servant-in-Training|Complete 1 Angler quest
+Challenger|Good Little Slave|Complete 10 Angler quests
+Challenger|Trout Monkey|Complete 25 Angler quests
+Challenger|Fast and Fishious|Complete 50 Angler quests
+Challenger|Supreme Helper Minion!|Complete 200 Angler quests
+Challenger|Topped Off|Max health and mana without buffs
+Challenger|Slayer of Worlds|Defeat every boss
+Explorer|You Can Do It!|Survive your first full night
+Collector|Matching Attire|Wear head, chest and leg armor
+Collector|Benched|Craft a Work Bench
+Slayer|Fae Flayer|Defeat the Empress of Light
+Slayer|Just Desserts|Defeat Queen Slime
+Slayer|Don't Dread on Me|Defeat the Dreadnautilus
+Slayer|Hero of Etheria|Beat the top tier of Old One's Army
+Collector|Infinity +1 Sword|Obtain the Zenith
+Collector|Boots of the Hero|Obtain Terraspark Boots
+Challenger|A Rather Blustery Day|Fly a kite on a windy day
+Explorer|Quiet Neighborhood|Enter a Graveyard
+Challenger|Hot Reels!|Catch something in lava
+Challenger|Heliophobia|Turn a Gnome into a Garden Gnome
+Challenger|Leading Landlord|Talk to an NPC at max happiness
+Challenger|Feeling Petty|Pet a town pet
+Explorer|Hey! Listen!|Find a Fairy
+Challenger|Jolly Jamboree|Throw a party
+Challenger|Dead Men Tell No Tales|Die within 10 s of opening a Dead Man's Chest
+Slayer|An Eye For An Eye|Defeat Deerclops
+Collector|Feast of Midas|Obtain a Golden Delight
+Challenger|Unusual Survival Strategies|Drink Bottled Water while drowning
+Collector|Black Mirror|Obtain the Cell Phone
+Collector|Ankhumulation Complete|Obtain the Ankh Shield
+Slayer|Torch God|Use the Torch God's Favor
+Explorer|A Rare Realm|Enter a special-seed world
+Challenger|The Great Slime Mitosis|House every Town Slime
+Explorer|A Shimmer In The Dark|Transmute an item in Shimmer
+Challenger|And Good Riddance!|Purify all evil, then talk to the Dryad
+Challenger|To Infinity... and Beyond!|Fly a Kwad Racer Drone out the top
+Challenger|Book Worm|Complete the Bestiary
+Challenger|Boulder Lord|Defeat Moon Lord in a For the Worthy world
+Challenger|Queen Machine|Defeat Mechdusa
+Challenger|Rollin' In Your Grave|Ride a Coffin Minecart
+Challenger|Fear The Sun|Get sunburned in the Vampire set
+Explorer|It's Shaling Outside|Survive a boulder rain
+Challenger|Extra Life|Survive a death as a Hardcore character
+Challenger|Grave Mistake|Kill an NPC or teammate with a Tombstone
+Challenger|Spicy Licks|Use The Axe or any guitar
+Collector|Organized Chaos|Obtain a Rod of Discord
+Collector|On Fleek|Wear Sunglasses outside on a sunny day
+Explorer|Fortune Favors the Bould|Set off a Rainbow Boulder
+Explorer|Training Day|Use both Advanced Combat Techniques
+Collector|Mini-Me|Wear all three Moon Lord armor pieces
+Challenger|Terrarist|Hit an NPC with a Flymeal
+Collector|New Digs|Soak a town NPC in Shimmer
+Challenger|My People Need Me|Go out the top of the world
+Challenger|Going Oldschool|Click the sun or moon on the title screen
+Collector|Sea You Later|Obtain the Shellphone
+Challenger|Trash Compactor|Research 50% of items in Journey Mode
+Challenger|Conservationist|Plant 100 trees
+Challenger|Interdimensional Recycling|Purify a Joja Cola at the Dryad`;
+DATA.achievements = { _: { slayer: [], collector: [], explorer: [], challenger: [] } };
+for (const line of ACH_TEXT.split("\n")) { const [c, n, h] = line.split("|"); DATA.achievements._[c.toLowerCase()].push([n, h]); }
+// [boss, expert items, master item, what it summons]; relic is "<boss> Relic" (Twins: "Twins Relic")
+const DROPS = [
+  ["King Slime",["Royal Gel"],"Royal Delight","Slime Prince pet"],["Eye of Cthulhu",["Shield of Cthulhu"],"Suspicious Grinning Eye","Suspicious Eye pet"],
+  ["Eater of Worlds",["Worm Scarf"],"Writhing Remains","Eater of Worms pet"],["Brain of Cthulhu",["Brain of Confusion"],"Brain in a Jar","Spider Brain pet"],
+  ["Queen Bee",["Hive Pack"],"Sparkling Honey","Honey Bee pet"],["Deerclops",["Bone Helm"],"Deerclops Eyeball","Deerclops pet"],
+  ["Skeletron",["Bone Glove"],"Possessed Skull","Skeletron Jr. pet"],["Wall of Flesh",["Demon Heart"],"Goat Skull","Goat mount"],
+  ["Queen Slime",["Volatile Gelatin"],"Regal Delicacy","Slime Princess pet"],["The Twins",["Mechanical Wheel Piece"],"Pair of Eyeballs","Rez and Spaz pet"],
+  ["The Destroyer",["Mechanical Wagon Piece"],"Deactivated Probe","Destroyer-Lite pet"],["Skeletron Prime",["Mechanical Battery Piece"],"Robotic Skull","Mini Prime pet"],
+  ["Plantera",["Spore Sac"],"Plantera Seedling","Plantera Seedling pet"],["Golem",["Shiny Stone"],"Guardian Golem","Toy Golem light pet"],
+  ["Duke Fishron",["Shrimpy Truffle"],"Pork of the Sea","Tiny Fishron pet"],["Empress of Light",["Soaring Insignia"],"Jewel of Light","Fairy Princess light pet"],
+  ["Lunatic Cultist",[],"Tablet Fragment","Phantasmal Dragon pet"],["Moon Lord",["Gravity Globe","Suspicious Looking Tentacle","Celestial Starboard"],"Piece of Moon Squid","Moonling pet"],
+  ["Dark Mage",[],"Dark Mage's Tome","Book mount"],["Ogre",[],"Ogre's Club","Baby Ogre pet"],["Betsy",[],"Betsy's Egg","Itsy Betsy pet"],
+  ["Flying Dutchman",[],"The Black Spot","Pirate Ship mount"],["Mourning Wood",[],"Hexxed Branch","Tree mount"],["Pumpking",[],"Pumpkin Scented Candle","Jack O' Lantern light pet"],
+  ["Everscream",[],"Shrub Star","Everscream Sapling pet"],["Santa-NK1",[],"Toy Tank","Santank mount"],["Ice Queen",[],"Frozen Crown","Ice Queen pet"],
+  ["Martian Saucer",[],"Cosmic Skateboard","Alien Skater pet"],
+];
+const EXPERT_NAMES = new Set(["Royal Gel","Shield of Cthulhu","Worm Scarf","Brain of Confusion","Hive Pack","Bone Helm","Bone Glove","Demon Heart","Volatile Gelatin","Mechanical Wheel Piece","Mechanical Wagon Piece","Mechanical Battery Piece","Spore Sac","Shiny Stone","Shrimpy Truffle","Soaring Insignia","Gravity Globe","Suspicious Looking Eye","Suspicious Looking Tentacle","Celestial Starboard"]);
+const MODES = { classic: "Classic", expert: "Expert", master: "Master" };
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// accessories that belong to one class
+const ACC_CLASS = {
+  melee: ["Feral Claws","Magma Stone","Warrior Emblem","Mechanical Glove","Power Glove","Fire Gauntlet","Yoyo Bag"],
+  ranged: ["Ranger Emblem","Magic Quiver","Stalker's Quiver","Sniper Scope","Recon Scope"],
+  magic: ["Nature's Gift","Mana Flower","Arcane Flower","Celestial Magnet","Magic Cuffs","Celestial Cuffs","Band of Starpower","Sorcerer Emblem","Celestial Emblem"],
+  summon: ["Summoner Emblem","Papyrus Scarab","Necromantic Scroll","Pygmy Necklace","Hercules Beetle"],
+};
+const BASE = {};
+for (const cat in CATS) {
+  BASE[cat] = [];
+  if (CATS[cat].virtual || CATS[cat].manual) continue;
+  if (Array.isArray(DATA[cat])) {
+    for (const [name, cls, st] of DATA[cat]) { const fs = cls.split("+"); BASE[cat].push({ id: CATS[cat].prefix + "-" + slug(name), name, stage: st, f: fs.length > 1 ? fs : fs[0] }); }
+    continue;
+  }
+  for (const f in DATA[cat]) for (const st in DATA[cat][f]) for (const e of DATA[cat][f][st]) {
+    const [name, sub, from] = Array.isArray(e) ? e : [e];
+    const it = { id: CATS[cat].prefix + "-" + slug(name), name, sub, stage: st, f: f === "_" ? null : f };
+    if (from) it.src = sub && sub !== name ? sub + " · " + from : from;
+    BASE[cat].push(it);
+  }
+}
+for (const cls in ACC_CLASS) for (const n of ACC_CLASS[cls]) { const it = BASE.accessories.find(a => a.name === n); if (it) it.cls = cls; }
+const KIND = { weapons: "Weapon", armor: "Armor", accessories: "Accessory" };
+
+// ---------- pixel icons (original, one per kind of item). 1 = stage color, 2 = muted ----------
+const ICONS = {
+  sword:  ["..........11",".........111","........111.",".......111..","......111...",".....111....",".2..111.....","..2111......","...22.......","..2..2......",".22.........",".2.........."],
+  spear:  [".........111","..........11",".........1.1","........2...",".......2....","......2.....",".....2......","....2.......","...2........","..2.........",".2..........","2..........."],
+  yoyo:   ["......2.....","......2.....","......2.....","......2.....","....1111....","...111111...","..11122111..","..11122111..","...111111...","....1111....","............","............"],
+  boomer: ["............",".1111111....",".11111111...",".11.........",".11.........",".11.........",".11.........",".11.........",".11.........","............","............","............"],
+  bow:    ["...2111.....","...2..11....","...2...11...","...2....1...","...2....11..","...2.....1..","...2.....1..","...2....11..","...2....1...","...2...11...","...2..11....","...2111....."],
+  gun:    ["............","............","............",".1111111111.",".11111111111",".222.11.....",".22..1......",".22.........",".2..........","............","............","............"],
+  staff:  ["........111.",".......11111",".......11111","........111.",".......2....","......2.....",".....2......","....2.......","...2........","..2.........",".2..........","2..........."],
+  whip:   ["2...........",".2..........","..2.........","..2...111...","...2.1...1..","....1.....1.","..........1.",".........1..","........1...",".......1....","............","............"],
+  armor:  ["............",".111....111.","111112211111","111111111111",".1111111111.","..11111111..","..11122111..","..11111111..","..11111111..","...111111...","............","............"],
+  wings:  ["............","............","1..........1","11........11","111......111","1111.22.1111","111112211111",".1111..1111.","..11....11..","...1....1...","............","............"],
+  boots:  ["............","............","...1111.....","...1111.....","...1111.....","...1111.....","...11111....","...111111...","..22222222..","..22222222..","............","............"],
+  shield: ["............",".1111111111.",".1111221111.",".1111221111.",".1122222211.",".1111221111.","..11122111..","..11111111..","...111111...","....1111....",".....11.....","............"],
+  charm:  ["............",".....11.....",".....11.....","....1111....","111111111111",".1111111111.","..11111111..","..11111111..",".111....111.",".11......11.","1..........1","............"],
+  watch:  ["............","............","...111111...","..1......1..",".1....2...1.",".1....2...1.",".1....222.1.",".1........1.","..1......1..","...111111...","............","............"],
+  paw:    ["............","...11..11...","...11..11...",".11......11.",".11......11.","....1111....","...111111...","..11111111..","..11111111..","...11..11...","............","............"],
+  light:  ["............",".....2......",".2...2...2..","..2.....2...","....111.....","22.11111.22.","...11111....","....111.....","..2.....2...",".2...2...2..",".....2......","............"],
+  skull:  ["............","...111111...","..11111111..",".1111111111.",".1221111221.",".1221111221.",".1111221111.","..11111111..","...1.11.1...","...1.11.1...","............","............"],
+  mount:  ["............","........11..",".......1111.","1111111111..","11111111111.",".111111111..",".1111111111.",".1..1..1..1.",".1..1..1..1.",".2..2..2..2.","............","............"],
+  banner: ["..22222222..","..11111111..","..11111111..","..11122111..","..11222211..","..11122111..","..11111111..","..11111111..","..1.1111.1..","....1..1....","............","............"],
+  anvil:  ["............","............","............","111111111...","1111111111..",".111111111..","...11111....","....111.....","...11111....","..2222222...","..2222222...","............"],
+  chair:  ["............","..2.........","..2.........","..2.........","..2.........","..22222.....","..2...2.....","..2...2.....","111111111111","..1......1..","..1......1..","..1......1.."],
+  cart:   ["............","............","............","111111111111",".1111111111.",".1111111111.",".1111111111.","..11111111..","..2......2..",".222....222.","..2......2..","............"],
+  person: ["....1111....","...111111...","...112211...","...111111...","....1111....","..11111111..",".1111111111.",".11.1111.11.",".11.1111.11.","....1..1....","....1..1....","...11..11..."],
+  fish:   ["............","............","........1...",".......111..","1...1111111.","11.111112111","111111111111","11.111111111","1...1111111.",".......111..","........1...","............"],
+  trophy: ["............",".1111111111.",".1.111111.1.",".1.111111.1.","..11111111..","...111111...","....1111....",".....11.....",".....11.....","...222222...","...222222...","............"],
+  bag:    ["............","....2..2....",".....22.....","....1111....","...111111...","..11111111..",".1111221111.",".1111221111.",".1111111111.",".1111111111.","..11111111..","............"],
+  moon:   ["............","....1111....","..1111......",".111........",".11.........","111.........","111.........",".11.........",".111........","..1111......","....1111....","............"],
+};
+function gridPath(rows, ch) {
+  let d = "";
+  rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === ch) d += "M" + x + " " + y + "h1v1h-1z"; });
+  return d;
+}
+const ICON_SVG = {};
+for (const k in ICONS) ICON_SVG[k] = '<svg class="ic" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="' + gridPath(ICONS[k], "1") + '" fill="var(--c, var(--grass))"/><path d="' + gridPath(ICONS[k], "2") + '" fill="var(--muted)"/></svg>';
+const WHIPS = new Set(["Leather Whip","Snapthorn","Spinal Tap","Firecracker","Cool Whip","Durendal","Morning Star","Dark Harvest","Kaleidoscope"]);
+const YOYOS = new Set(["Cascade","Amarok","Terrarian","Kraken","Sunfury","Ball O' Hurt","The Meatball","Blue Moon","Flower Pow","Solar Eruption"]);
+const SPEARS = new Set(["Dark Lance","Gungnir","Chlorophyte Partisan","Mushroom Spear","Daybreak"]);
+const BOOMERS = new Set(["Flamarang","Possessed Hatchet","Light Disc"]);
+const BOWS = new Set(["Hellwing Bow","The Bee's Knees","Molten Fury","Daedalus Stormbow","Pulse Bow","Chlorophyte Shotbow","Tsunami","Phantasm","Eventide"]);
+const PREFIX_CAT = { k: "stations", v: "events", z: "furniture", y: "banners", u: "mounts", h: "achievements", b: "bosses", w: "weapons", a: "armor", x: "accessories", p: "pets", n: "npcs", f: "fishing", e: "drops", r: "drops", m: "drops" };
+function iconFor(it) {
+  const cat = it.cat || PREFIX_CAT[it.id[0]];
+  const f = [].concat(it.f)[0];
+  if (cat === "achievements") return "trophy";
+  if (cat === "banners") return "banner";
+  if (cat === "furniture") return "chair";
+  if (cat === "stations") return "anvil";
+  if (cat === "events") return "moon";
+  if (it.stage === "carts") return "cart";
+  if (cat === "mounts" || it.stage === "master" && /mount/i.test(it.sub || "")) return "mount";
+  if (cat === "npcs") return "person";
+  if (cat === "fishing") return "fish";
+  if (cat === "drops") return it.dk === "relic" ? "trophy" : it.dk === "mpet" ? "paw" : "bag";
+  if (cat === "bosses") return it.stage === "event" ? "moon" : "skull";
+  if (cat === "armor") return "armor";
+  if (cat === "pets") return it.stage === "light" ? "light" : "paw";
+  if (cat === "accessories") return f === "wings" ? "wings" : f === "move" ? "boots" : f === "info" ? "watch" : /Shield/.test(it.name) ? "shield" : "charm";
+  if (WHIPS.has(it.name)) return "whip";
+  if (YOYOS.has(it.name)) return "yoyo";
+  if (SPEARS.has(it.name)) return "spear";
+  if (BOOMERS.has(it.name)) return "boomer";
+  if (BOWS.has(it.name)) return "bow";
+  return f === "ranged" ? "gun" : (f === "magic" || f === "summon") ? "staff" : "sword";
+}
+function wikiUrl(it) {
+  if (it.custom) return null;
+  const cat = PREFIX_CAT[it.id[0]];
+  let page = (cat === "pets" || cat === "mounts") && it.sub ? it.sub : it.name;
+  if (cat === "achievements") return "https://terraria.wiki.gg/wiki/Achievements";
+  if (cat === "furniture") return "https://terraria.wiki.gg/wiki/Furniture_sets";
+  if (cat === "stations") return "https://terraria.wiki.gg/wiki/Crafting_stations";
+  if (cat === "banners") page = it.name.replace(/ Banner$/, "");
+  if (cat === "npcs" && it.stage === "town" && /Town (Cat|Dog|Bunny)/.test(page)) page = "Town Pets";
+  if (cat === "armor") page = page.replace(/ Armor$/, " armor");
+  return "https://terraria.wiki.gg/wiki/" + encodeURIComponent(page.replace(/ /g, "_"));
+}
+// crafting: accessory -> ingredients that are on the list (checked automatically, recursively)
+const RECIPES = {
+  "Spectre Boots": ["Rocket Boots"],
+  "Lightning Boots": ["Spectre Boots","Anklet of the Wind","Aglet"],
+  "Frostspark Boots": ["Lightning Boots"],
+  "Terraspark Boots": ["Frostspark Boots","Lava Waders"],
+  "Bundle of Balloons": ["Cloud in a Bottle","Blizzard in a Bottle","Sandstorm in a Bottle","Shiny Red Balloon"],
+  "Tiger Climbing Gear": ["Climbing Claws","Shoe Spikes"],
+  "Master Ninja Gear": ["Tiger Climbing Gear"],
+  "Obsidian Shield": ["Cobalt Shield","Obsidian Skull"],
+  "Ankh Shield": ["Obsidian Shield","Ankh Charm"],
+  "Power Glove": ["Feral Claws"],
+  "Mechanical Glove": ["Power Glove","Avenger Emblem"],
+  "Fire Gauntlet": ["Mechanical Glove","Magma Stone"],
+  "Destroyer Emblem": ["Avenger Emblem"],
+  "Celestial Emblem": ["Avenger Emblem","Celestial Magnet"],
+  "Star Veil": ["Cross Necklace"],
+  "Charm of Myths": ["Band of Regeneration","Philosopher's Stone"],
+  "Celestial Stone": ["Sun Stone","Moon Stone"],
+  "Celestial Shell": ["Celestial Stone"],
+  "Papyrus Scarab": ["Necromantic Scroll","Hercules Beetle"],
+  "Recon Scope": ["Sniper Scope"],
+  "Mana Flower": ["Nature's Gift"],
+  "Magic Cuffs": ["Band of Starpower","Shackle"],
+  "Celestial Cuffs": ["Celestial Magnet","Magic Cuffs"],
+  "Arcane Flower": ["Mana Flower"],
+  "Stalker's Quiver": ["Magic Quiver"],
+  "Obsidian Horseshoe": ["Lucky Horseshoe","Obsidian Skull"],
+  "GPS": ["Depth Meter","Compass"],
+  "Cell Phone": ["GPS","Metal Detector","Radar","Lifeform Analyzer","Fish Finder"],
+};
+const ACC_ID = n => "x-" + slug(n);
+const RECIPE_IDS = {};
+for (const out in RECIPES) {
+  RECIPE_IDS[ACC_ID(out)] = RECIPES[out].map(ACC_ID);
+  const it = BASE.accessories.find(a => a.name === out); if (it && !it.sub) it.sub = "Made from " + RECIPES[out].join(", ");
+}
+const NAME_BY_ID = {}; for (const it of BASE.accessories) NAME_BY_ID[it.id] = it.name;
+// Expert & Master drops (expert items that are already on another list share its check mark)
+for (const [boss, exp, mItem, mWhat] of DROPS) {
+  const evil = boss === "Eater of Worlds" ? "corruption" : boss === "Brain of Cthulhu" ? "crimson" : null;
+  for (const n of exp) {
+    const same = n === "Suspicious Looking Tentacle" ? BASE.pets.find(p => p.sub === n) : BASE.accessories.find(a => a.name === n);
+    BASE.drops.push({ id: same ? same.id : "e-" + slug(n), name: n, sub: boss, stage: "expert", cat: "drops", dk: "expert", evil, expertOnly: true });
+  }
+  const relic = (boss === "The Twins" ? "Twins" : boss) + " Relic";
+  BASE.drops.push({ id: "r-" + slug(relic), name: relic, sub: boss, stage: "master", cat: "drops", dk: "relic", evil, master: true });
+  BASE.drops.push({ id: "m-" + slug(mItem), name: mItem, sub: mWhat + " · " + boss, stage: "master", cat: "drops", dk: "mpet", evil, master: true });
+}
+// where each item comes from (terraria.wiki.gg)
+const SOURCES = {
+  // melee
+  "Enchanted Sword":"Enchanted Sword Shrines; Golden/Titanium Crates","Starfury":"Skyware Chests; Sky/Azure Crates","Muramasa":"Locked Gold Chests (Dungeon)","Blade of Grass":"Crafted: Stinger, Jungle Spores, Vine (Anvil)","Volcano":"Crafted: 20 Hellstone Bar (Anvil)","Light's Bane":"Crafted: 10 Demonite Bar (Anvil)","Blood Butcherer":"Crafted: 10 Crimtane Bar (Anvil)","Night's Edge":"Crafted: Light's Bane/Blood Butcherer, Muramasa, Blade of Grass, Volcano (Demon Altar)","Bee Keeper":"Dropped by Queen Bee","Terragrim":"Enchanted Sword Shrines","Cascade":"Dropped by Underworld enemies","Flamarang":"Crafted: Enchanted Boomerang + 10 Hellstone Bar (Anvil)","Sunfury":"Shadow Chests (Underworld)","Ball O' Hurt":"Shadow Orbs; Corrupt Crates","The Meatball":"Crafted: 10 Crimtane Bar + 5 Tissue Sample (Anvil)","Blue Moon":"Locked Gold Chests (Dungeon)","Dark Lance":"Shadow Chests (Underworld)",
+  "Breaker Blade":"Dropped by Wall of Flesh","Cutlass":"Dropped by Pirates","Amarok":"Dropped by Snow biome enemies (Hardmode)","Excalibur":"Crafted: 12 Hallowed Bar (Mythril Anvil)","True Excalibur":"Crafted: Excalibur + 24 Chlorophyte Bar","True Night's Edge":"Crafted: Night's Edge + 20 of each mech Soul","Terra Blade":"Crafted: True Night's Edge + True Excalibur + Broken Hero Sword","Chlorophyte Claymore":"Crafted: 12 Chlorophyte Bar (Mythril Anvil)","Chlorophyte Partisan":"Crafted: 12 Chlorophyte Bar (Mythril Anvil)","Gungnir":"Crafted: 12 Hallowed Bar (Mythril Anvil)","Mushroom Spear":"Sold by Truffle","Seedler":"Dropped by Plantera","Kraken":"Dropped by Duke Fishron","Flower Pow":"Dropped by Plantera","Keybrand":"Dropped by Armored Bones (Dungeon)","The Horseman's Blade":"Dropped by Pumpking","Death Sickle":"Dropped by Reaper (Solar Eclipse)","Brand of the Inferno":"Dropped by Ogre (Old One's Army)","Flying Dragon":"Dropped by Betsy","Influx Waver":"Dropped by Martian Saucer","Possessed Hatchet":"Dropped by Golem","Flairon":"Dropped by Duke Fishron","Starlight":"Dropped by Empress of Light",
+  "Daybreak":"Crafted: 18 Solar Fragment (Ancient Manipulator)","Solar Eruption":"Crafted: 18 Solar Fragment (Ancient Manipulator)","Terrarian":"Dropped by Moon Lord","Star Wrath":"Dropped by Moon Lord","Meowmere":"Dropped by Moon Lord","Zenith":"Crafted: Terra Blade, Meowmere, Star Wrath + 7 more swords",
+  // ranged
+  "Minishark":"Sold by Arms Dealer","Musket":"Shadow Orbs; Corrupt Crates","The Undertaker":"Crimson Hearts; Crimson Crates","Boomstick":"Ivy Chests; Jungle Crates","Revolver":"Sold by Traveling Merchant","Handgun":"Locked Gold Chests (Dungeon)","Quad-Barrel Shotgun":"Sold by Arms Dealer in a Graveyard, after Skeletron","Phoenix Blaster":"Crafted: Handgun + 10 Hellstone Bar (Anvil)","Molten Fury":"Crafted: 15 Hellstone Bar (Anvil)","Hellwing Bow":"Shadow Chests (Underworld)","The Bee's Knees":"Dropped by Queen Bee","Star Cannon":"Crafted: Minishark + 20 Meteorite Bar + 5 Fallen Star",
+  "Clockwork Assault Rifle":"Dropped by Wall of Flesh","Megashark":"Crafted: Minishark, Illegal Gun Parts, Shark Fin, Soul of Might","Uzi":"Dropped by Angry Trappers","Shotgun":"Sold by Arms Dealer (Hardmode)","Onyx Blaster":"Crafted: Shotgun + Dark Shard + Soul of Night","Tactical Shotgun":"Dropped by Tactical Skeletons","Sniper Rifle":"Dropped by Skeleton Snipers","Daedalus Stormbow":"Dropped by Hallowed Mimics","Flamethrower":"Crafted: Illegal Gun Parts, Iron Bar, Soul of Fright","Phantom Phoenix":"Dropped by Ogre (Old One's Army)","Venus Magnum":"Dropped by Plantera","Rocket Launcher":"Dropped by Skeleton Commandos","Chlorophyte Shotbow":"Crafted: 12 Chlorophyte Bar (Mythril Anvil)","Tsunami":"Dropped by Duke Fishron","Pulse Bow":"Sold by Traveling Merchant after all mech bosses","Stake Launcher":"Dropped by Mourning Wood","Stynger":"Dropped by Golem","Chain Gun":"Dropped by Santa-NK1","Xenopopper":"Dropped by Martian Saucer","Eventide":"Dropped by Empress of Light",
+  "Phantasm":"Crafted: 18 Vortex Fragment (Ancient Manipulator)","Vortex Beater":"Crafted: 18 Vortex Fragment (Ancient Manipulator)","S.D.M.G.":"Dropped by Moon Lord","Celebration Mk2":"Dropped by Moon Lord",
+  // magic
+  "Wand of Sparking":"Surface/underground chests","Amethyst Staff":"Crafted: 7 Copper Bar + 8 Amethyst (Anvil)","Diamond Staff":"Crafted: 7 Platinum Bar + 8 Diamond (Anvil)","Thunder Zapper":"Sandstone Chests; Oasis Crates","Magic Missile":"Gold Chests (Dungeon)","Vilethorn":"Shadow Orbs; Corrupt Crates","Water Bolt":"Found in the Dungeon","Book of Skulls":"Dropped by Skeletron","Demon Scythe":"Dropped by Demons (Underworld)","Space Gun":"Crafted: 20 Meteorite Bar (Anvil)","Aqua Scepter":"Gold Chests (Dungeon)","Flower of Fire":"Shadow Chests (Underworld)","Flamelash":"Shadow Chests (Underworld)","Bee Gun":"Dropped by Queen Bee",
+  "Crystal Storm":"Crafted: Spell Tome + Crystal Shards + Soul of Light (Bookcase)","Golden Shower":"Crafted: Spell Tome + Ichor + Soul of Night (Bookcase)","Cursed Flames":"Crafted: Spell Tome + Cursed Flame + Soul of Night (Bookcase)","Sky Fracture":"Crafted: Magic Missile + Light Shards + Soul of Light","Frost Staff":"Dropped by Icy Mermen / Ice Elementals","Meteor Staff":"Crafted: 20 Meteorite Bar + Pixie Dust + Soul of Light","Rainbow Rod":"Crafted: Crystal Shard, Unicorn Horn, Pixie Dust, Souls","Magnet Sphere":"Dropped by Armored Bones (Dungeon)","Laser Rifle":"Dropped by Wall of Flesh","Razorblade Typhoon":"Dropped by Duke Fishron","Bat Scepter":"Dropped by Pumpking","Blizzard Staff":"Dropped by Ice Queen","Shadowflame Hex Doll":"Dropped by Goblin Warlocks","Inferno Fork":"Dropped by Diabolists (Dungeon)","Spectre Staff":"Dropped by Ragged Casters (Dungeon)","Venom Staff":"Crafted: Poison Staff + 14 Chlorophyte Bar","Nimbus Rod":"Dropped by Angry Nimbuses (rain)","Leaf Blower":"Dropped by Plantera","Staff of Earth":"Dropped by Golem","Heat Ray":"Dropped by Golem","Betsy's Wrath":"Dropped by Betsy",
+  "Nebula Blaze":"Crafted: 18 Nebula Fragment (Ancient Manipulator)","Nebula Arcanum":"Crafted: 18 Nebula Fragment (Ancient Manipulator)","Last Prism":"Dropped by Moon Lord","Lunar Flare":"Dropped by Moon Lord",
+  // summon
+  "Slime Staff":"Rare drop from slimes and King Slime","Finch Staff":"Living Wood Chests","Flinx Staff":"Crafted: 6 Flinx Fur + 10 Gold/Platinum Bar","Abigail's Flower":"Grows on grass near Tombstones","Vampire Frog Staff":"Dropped by Blood Moon fishing enemies","Hornet Staff":"Crafted: 14 Bee Wax (Anvil)","Imp Staff":"Crafted: 17 Hellstone Bar (Anvil)","Leather Whip":"Sold by Zoologist","Snapthorn":"Crafted: Stinger, Vine, Jungle Spores (Anvil)","Spinal Tap":"Crafted: 90 Bone + 55 Cobweb (Work Bench)",
+  "Spider Staff":"Crafted: 16 Spider Fang (Mythril Anvil)","Queen Spider Staff":"Crafted: 24 Spider Fang (Mythril Anvil)","Pirate Staff":"Dropped by Pirates / Flying Dutchman","Sanguine Staff":"Dropped by Dreadnautilus (Blood Moon)","Blade Staff":"Dropped by Queen Slime","Optic Staff":"Crafted: Black Lens, Lenses, Hallowed Bar, Soul of Sight","Staff of the Frost Hydra":"Found in Ice Chests (Hardmode)","Firecracker":"Dropped by Wall of Flesh","Cool Whip":"Crafted: Souls of Light/Night + Frost Core","Durendal":"Crafted: 12 Hallowed Bar (Mythril Anvil)","Deadly Sphere Staff":"Dropped by Deadly Spheres (Solar Eclipse)","Pygmy Staff":"Dropped by Plantera","Raven Staff":"Dropped by Pumpking","Morning Star":"Dropped by Armored Bones (Dungeon)","Dark Harvest":"Dropped by Pumpking","Tempest Staff":"Dropped by Duke Fishron","Xeno Staff":"Dropped by Martian Saucer","Kaleidoscope":"Dropped by Empress of Light","Terraprisma":"Dropped by Empress of Light if beaten during the day",
+  "Stardust Cell Staff":"Crafted: 18 Stardust Fragment (Ancient Manipulator)","Stardust Dragon Staff":"Crafted: 18 Stardust Fragment (Ancient Manipulator)","Lunar Portal Staff":"Dropped by Moon Lord","Rainbow Crystal Staff":"Dropped by Moon Lord",
+  // armor
+  "Mining Armor":"Helmet sold by Merchant; Undead Miner drops","Gold Armor":"Crafted: 75 Gold Bar (Anvil)","Platinum Armor":"Crafted: 75 Platinum Bar (Anvil)","Ninja Armor":"Dropped by King Slime","Gladiator Armor":"Rare drop from Hoplites (Marble Cave)","Jungle Armor":"Crafted: Jungle Spores, Stinger, Vine (Anvil)","Meteor Armor":"Crafted: 45 Meteorite Bar (Anvil)","Shadow Armor":"Crafted: Demonite Bar + Shadow Scale (Anvil)","Crimson Armor":"Crafted: Crimtane Bar + Tissue Sample (Anvil)","Necro Armor":"Crafted: Bone + Cobweb (Work Bench)","Fossil Armor":"Crafted: 60 Sturdy Fossil (Anvil)","Bee Armor":"Crafted: 30 Bee Wax (Anvil)","Obsidian Armor":"Crafted: Obsidian, Silk, Shadow Scale/Tissue (Hellforge)","Molten Armor":"Crafted: 45 Hellstone Bar (Anvil)",
+  "Cobalt Armor":"Crafted: Cobalt Bar (Anvil)","Palladium Armor":"Crafted: Palladium Bar (Anvil)","Mythril Armor":"Crafted: Mythril Bar (Mythril Anvil)","Orichalcum Armor":"Crafted: Orichalcum Bar (Mythril Anvil)","Adamantite Armor":"Crafted: Adamantite Bar (Mythril Anvil)","Titanium Armor":"Crafted: Titanium Bar (Mythril Anvil)","Crystal Assassin Armor":"Dropped by Queen Slime","Frost Armor":"Crafted: Adamantite/Titanium Bar + Frost Core","Forbidden Armor":"Crafted: Adamantite/Titanium Bar + Forbidden Fragment","Spider Armor":"Crafted: 36 Spider Fang (Mythril Anvil)","Squire Armor":"Sold by Tavernkeep (Defender Medals)","Monk Armor":"Sold by Tavernkeep (Defender Medals)","Huntress Armor":"Sold by Tavernkeep (Defender Medals)","Apprentice Armor":"Sold by Tavernkeep (Defender Medals)","Hallowed Armor":"Crafted: Hallowed Bar (Mythril Anvil)","Chlorophyte Armor":"Crafted: Chlorophyte Bar (Mythril Anvil)","Turtle Armor":"Crafted: Chlorophyte Bar + Turtle Shell","Tiki Armor":"Sold by Witch Doctor","Valhalla Knight Armor":"Sold by Tavernkeep (150 Defender Medals)","Shinobi Infiltrator Armor":"Sold by Tavernkeep (150 Defender Medals)","Red Riding Armor":"Sold by Tavernkeep (150 Defender Medals)","Dark Artist Armor":"Sold by Tavernkeep (150 Defender Medals)","Spooky Armor":"Crafted: 750 Spooky Wood (Work Bench)","Shroomite Armor":"Crafted: Shroomite Bar (Mythril Anvil)","Spectre Armor":"Crafted: Spectre Bar (Mythril Anvil)","Beetle Armor":"Crafted: Turtle Armor + Beetle Husk",
+  "Solar Flare Armor":"Crafted: Solar Fragment + Luminite Bar (Ancient Manipulator)","Vortex Armor":"Crafted: Vortex Fragment + Luminite Bar (Ancient Manipulator)","Nebula Armor":"Crafted: Nebula Fragment + Luminite Bar (Ancient Manipulator)","Stardust Armor":"Crafted: Stardust Fragment + Luminite Bar (Ancient Manipulator)",
+  // accessories
+  "Hermes Boots":"Gold Chests; Mimics","Cloud in a Bottle":"Gold Chests; Mimics","Shiny Red Balloon":"Skyware Chests; Sky Crates","Bundle of Balloons":"Crafted: Cloud, Blizzard + Sandstorm in a Balloon","Lucky Horseshoe":"Skyware Chests; Sky Crates","Aglet":"Chests; Wooden Crates","Anklet of the Wind":"Ivy Chests; Jungle Crates","Flipper":"Water Chests; Ocean Crates","Rocket Boots":"Sold by Goblin Tinkerer","Spectre Boots":"Crafted: Hermes-type boots + Rocket Boots","Lightning Boots":"Crafted: Spectre Boots + Anklet of the Wind + Aglet","Frostspark Boots":"Crafted: Lightning Boots + Ice Skates","Lava Waders":"Crafted at Tinkerer's Workshop (several recipes)","Terraspark Boots":"Crafted: Frostspark Boots + Lava Waders","Frog Leg":"Fishing","Climbing Claws":"Chests; Wooden Crates","Shoe Spikes":"Gold Chests; Mimics","Tiger Climbing Gear":"Crafted: Climbing Claws + Shoe Spikes","Master Ninja Gear":"Crafted: Tiger Climbing Gear + Tabi + Black Belt",
+  "Fledgling Wings":"Skyware Chests; Sky Crates","Angel Wings":"Crafted: Feathers, Soul of Flight, Soul of Light","Demon Wings":"Crafted: Feathers, Soul of Flight, Soul of Night","Fairy Wings":"Crafted: Soul of Flight + 99 Pixie Dust","Frozen Wings":"Crafted: Soul of Flight + Ice Feather","Jetpack":"Sold by Steampunker","Bat Wings":"Crafted: Soul of Flight + Broken Bat Wing","Leaf Wings":"Sold by Witch Doctor after Plantera (Jungle, night)","Mothron Wings":"Dropped by Mothron (Solar Eclipse)","Beetle Wings":"Crafted: Soul of Flight + Beetle Husk","Spectre Wings":"Crafted: Soul of Flight + Spectre Bar","Spooky Wings":"Crafted: Soul of Flight + Spooky Twig","Steampunk Wings":"Sold by Steampunker after Golem","Hoverboard":"Crafted: Soul of Flight + Shroomite Bar","Fishron Wings":"Dropped by Duke Fishron","Betsy's Wings":"Dropped by Betsy","Empress Wings":"Dropped by Empress of Light","Solar Wings":"Crafted: Solar Fragment + Luminite Bar","Vortex Booster":"Crafted: Vortex Fragment + Luminite Bar","Nebula Mantle":"Crafted: Nebula Fragment + Luminite Bar","Stardust Wings":"Crafted: Stardust Fragment + Luminite Bar","Celestial Starboard":"Moon Lord Treasure Bag (Expert)",
+  "Band of Regeneration":"Underground chests","Band of Starpower":"Shadow Orbs; Corrupt Crates","Shackle":"Dropped by Zombies","Obsidian Skull":"Crafted: 20 Obsidian (Furnace)","Obsidian Horseshoe":"Crafted: Lucky Horseshoe + Obsidian Skull","Cobalt Shield":"Gold Chests (Dungeon)","Obsidian Shield":"Crafted: Cobalt Shield + Obsidian Skull","Feral Claws":"Ivy Chests; Jungle Crates","Nature's Gift":"Grows in the Underground Jungle","Mana Flower":"Crafted: Nature's Gift + Mana Potion","Celestial Magnet":"Skyware Chests; Sky Crates","Celestial Cuffs":"Crafted: Celestial Magnet + Magic Cuffs","Magma Stone":"Dropped by Hellbats / Lava Bats","Lava Charm":"Underworld chests; Obsidian Crates",
+  "Shield of Cthulhu":"Eye of Cthulhu Treasure Bag (Expert)","Worm Scarf":"Eater of Worlds Treasure Bag (Expert)","Brain of Confusion":"Brain of Cthulhu Treasure Bag (Expert)","Hive Pack":"Queen Bee Treasure Bag (Expert)","Bone Glove":"Skeletron Treasure Bag (Expert)","Royal Gel":"King Slime Treasure Bag (Expert)",
+  "Warrior Emblem":"Wall of Flesh","Ranger Emblem":"Wall of Flesh","Sorcerer Emblem":"Wall of Flesh","Summoner Emblem":"Wall of Flesh","Avenger Emblem":"Crafted: any class Emblem + mech boss Souls","Destroyer Emblem":"Crafted: Avenger Emblem + Eye of the Golem","Celestial Emblem":"Crafted: Avenger Emblem + Celestial Magnet","Mechanical Glove":"Crafted: Power Glove + Avenger Emblem","Power Glove":"Crafted: Titan Glove + Feral Claws","Fire Gauntlet":"Crafted: Mechanical Glove + Magma Stone","Cross Necklace":"Dropped by Mimics","Star Veil":"Crafted: Star Cloak + Cross Necklace","Philosopher's Stone":"Dropped by Mimics","Charm of Myths":"Crafted: Band of Regeneration + Philosopher's Stone","Ankh Charm":"Crafted from 5 debuff-immunity accessories","Ankh Shield":"Crafted: Obsidian Shield + Ankh Charm","Frozen Turtle Shell":"Dropped by Ice Tortoises","Paladin's Shield":"Dropped by Paladins (Dungeon)","Papyrus Scarab":"Crafted: Necromantic Scroll + Hercules Beetle","Necromantic Scroll":"Dropped by Mourning Wood","Magic Quiver":"Dropped by Skeleton Archers","Stalker's Quiver":"Crafted: Magic Quiver + Putrid Scent","Arcane Flower":"Crafted: Mana Flower + Putrid Scent","Sniper Scope":"Crafted: Rifle Scope + Destroyer Emblem","Recon Scope":"Crafted: Sniper Scope + Putrid Scent","Moon Stone":"Dropped by Vampires (Solar Eclipse)","Sun Stone":"Dropped by Golem","Celestial Stone":"Crafted: Sun Stone + Moon Stone","Celestial Shell":"Crafted: Celestial Stone + Moon Shell","Yoyo Bag":"Crafted: Yoyo Glove + Strung Counterweight","Soaring Insignia":"Empress of Light Treasure Bag (Expert)","Pygmy Necklace":"Sold by Witch Doctor","Hercules Beetle":"Sold by Witch Doctor","Magic Cuffs":"Crafted: Band of Starpower + Shackle","Gravity Globe":"Moon Lord Treasure Bag (Expert)",
+  "Depth Meter":"Dropped by bats and cave critters","Compass":"Dropped by Crawdads, Piranhas, Vikings","GPS":"Crafted: Gold/Platinum Watch + Depth Meter + Compass","Gold Watch":"Crafted: Gold Bar + Chain (Work Bench)","Radar":"Chests; Wooden Crates","Metal Detector":"Dropped by Nymphs","Lifeform Analyzer":"Sold by Traveling Merchant","Fish Finder":"Crafted: Fisherman's Pocket Guide + Weather Radio + Sextant","Cell Phone":"Crafted: PDA + Magic Mirror",
+};
+for (const c of ["weapons","armor","accessories"]) for (const it of BASE[c]) if (SOURCES[it.name]) it.src = SOURCES[it.name];
+
+// loadout planner (based on the wiki's Guide:Class setups)
+const LOADOUT_STAGES = { pre: "Pre-Hardmode", hard: "Early Hardmode", mid: "Before Plantera", end: "Endgame" };
+const ORE_NOTE = "The guide doesn't name a set here. Adamantite or Titanium is the usual pick.";
+const LOADOUTS = {
+  melee: {
+    pre: { armor: ["Molten Armor"], weapons: ["Night's Edge","Starfury","Cascade","Flamarang","Dark Lance","Sunfury","Hive-Five"], acc: ["Feral Claws","Magma Stone","Pyroclastic Stone","Strung Counterweight"] },
+    hard: { armor: ["Adamantite Armor","Titanium Armor"], note: ORE_NOTE, weapons: ["Breaker Blade","Night's Edge","Chik","Valor","Ham Bat","Flamarang","Cascade"], acc: ["Feral Claws","Magma Stone","Yoyo Glove","Warrior Emblem"] },
+    mid: { armor: ["Turtle Armor"], weapons: ["True Excalibur","Chlorophyte Claymore","True Night's Edge","Yelets","Death Sickle","Chlorophyte Saber","Chlorophyte Partisan"], acc: ["Warrior Emblem","Fire Gauntlet","Mechanical Glove","Berserker's Glove","Yoyo Bag"] },
+    end: { armor: ["Solar Flare Armor"], weapons: ["Zenith","Meowmere","Star Wrath","Terrarian","Vampire Knives"], acc: ["Warrior Emblem","Fire Gauntlet","Mechanical Glove","Berserker's Glove","Yoyo Bag"] },
+  },
+  ranged: {
+    pre: { armor: ["Necro Armor"], weapons: ["Star Cannon","Phoenix Blaster","Quad-Barrel Shotgun","The Bee's Knees","Molten Fury","Hellwing Bow","Beenade","Sandgun"], acc: [], note: "No ranged-only accessories yet. Use your best movement and defense ones." },
+    hard: { armor: ["Adamantite Armor","Titanium Armor"], note: ORE_NOTE, weapons: ["Clockwork Assault Rifle","Phoenix Blaster","Palladium Repeater","Orichalcum Repeater","Titanium Repeater","Toxikarp","Star Cannon"], acc: ["Ranger Emblem","Magic Quiver"] },
+    mid: { armor: ["Chlorophyte Armor","Hallowed Armor"], weapons: ["Chlorophyte Shotbow","Megashark","Phantom Phoenix","Daedalus Stormbow","Super Star Shooter","Pulse Bow","Coin Gun"], acc: ["Ranger Emblem","Stalker's Quiver"] },
+    end: { armor: ["Vortex Armor"], weapons: ["S.D.M.G.","Celebration Mk2","Phantasm","Vortex Beater"], acc: ["Sniper Scope","Recon Scope","Ranger Emblem"] },
+  },
+  magic: {
+    pre: { armor: ["Jungle Armor","Meteor Armor"], weapons: ["Demon Scythe","Aqua Scepter","Flamelash","Water Bolt","Space Gun","Flower of Fire","Book of Skulls","Weather Pain","Gray Zapinator"], acc: ["Celestial Cuffs","Magnet Flower"] },
+    hard: { armor: ["Adamantite Armor","Titanium Armor"], note: ORE_NOTE, weapons: ["Crystal Serpent","Ice Rod","Laser Rifle","Magic Dagger","Poison Staff","Medusa Head","Flower of Fire"], acc: ["Sorcerer Emblem","Celestial Cuffs"] },
+    mid: { armor: ["Chlorophyte Armor","Hallowed Armor"], weapons: ["Venom Staff","Blood Thorn","Magical Harp","Sky Fracture","Crystal Storm","Rainbow Rod","Golden Shower","Nimbus Rod","Clinger Staff"], acc: ["Celestial Emblem","Celestial Cuffs","Sorcerer Emblem","Mana Cloak","Arcane Flower"] },
+    end: { armor: ["Nebula Armor"], weapons: ["Last Prism","Lunar Flare","Nebula Blaze","Nebula Arcanum","Razorblade Typhoon","Betsy's Wrath","Rainbow Gun"], acc: ["Celestial Emblem","Sorcerer Emblem","Celestial Cuffs","Mana Cloak","Arcane Flower"] },
+  },
+  summon: {
+    pre: { armor: ["Obsidian Armor","Bee Armor"], weapons: ["Spinal Tap","Vampire Frog Staff","Flinx Staff","Imp Staff","Hornet Staff","Snapthorn"], acc: ["Feral Claws","Pygmy Necklace"] },
+    hard: { armor: ["Spider Armor"], weapons: ["Blade Staff","Sanguine Staff","Abigail's Flower","Spider Staff","Queen Spider Staff","Cool Whip","Firecracker"], acc: ["Summoner Emblem","Pygmy Necklace"] },
+    mid: { armor: ["Hallowed Armor","Forbidden Armor","Crystal Assassin Armor"], weapons: ["Blade Staff","Sanguine Staff","Abigail's Flower","Spider Staff","Firecracker","Cool Whip"], acc: ["Summoner Emblem","Pygmy Necklace"] },
+    end: { armor: ["Stardust Armor","Valhalla Knight Armor"], weapons: ["Stardust Dragon Staff","Terraprisma","Blade Staff","Stardust Cell Staff","Xeno Staff","Dark Harvest"], acc: ["Summoner Emblem","Hercules Beetle","Papyrus Scarab","Necromantic Scroll","Pygmy Necklace"] },
+  },
+};
+const BOSS_EVIL = { "Eater of Worlds": "corruption", "Brain of Cthulhu": "crimson" };
+for (const [name, item, boss] of MASTER_PETS) BASE.pets.push({ id: "m-" + slug(item), name, sub: item, src: item + " · " + boss + " (Master Mode)", stage: "masterpet", master: true, evil: BOSS_EVIL[boss] || null });
+for (const [name, item, boss] of MASTER_MOUNTS) BASE.mounts.push({ id: "m-" + slug(item), name, sub: item, src: item + " · " + boss + " (Master Mode)", stage: "master", master: true });
+EXPERT_NAMES.add("Witch's Broom"); EXPERT_NAMES.add("Cute Fishron");
+for (const it of BASE.banners) if (BANNER_EVIL[it.name]) it.evil = BANNER_EVIL[it.name];
+// events tab: boss-tab events share their check marks; waves = how far you can go
+const WAVES = { "Pumpkin Moon": [15, "Wave"], "Frost Moon": [20, "Wave"], "Old One's Army": [3, "Tier"] };
+{
+  const shared = n => { const b = BASE.bosses.find(x => x.name === n); return { ...b, cat: "events" }; };
+  const mk = (name, stage, src) => ({ id: "v-" + slug(name), name, stage, src, cat: "events" });
+  BASE.events.push(
+    mk("Blood Moon", "pre", "Random nights. Red moon, tougher enemies."),
+    mk("Slime Rain", "pre", "Random days. Kill 150 slimes to call King Slime."),
+    { ...shared("Goblin Army"), stage: "pre" },
+    { ...shared("Old One's Army"), stage: "pre", src: "Tier 1 any time, tier 2 after a mech boss, tier 3 after Golem" },
+    mk("Sandstorm", "pre", "Windy days in the Desert"),
+    mk("Lantern Night", "pre", "Night after beating a boss, or random"),
+    mk("Party", "pre", "Random, when the Party Girl lives with you"),
+    mk("Meteor Shower", "pre", "Random nights after a meteorite falls"),
+    shared("Pirate Invasion"), shared("Frost Legion"), shared("Solar Eclipse"),
+    shared("Pumpkin Moon"), shared("Frost Moon"), shared("Martian Madness"), shared("Betsy"),
+    mk("Lunar Events", "hard", "Starts after the Lunatic Cultist. Beat all four pillars."),
+  );
+  for (const it of BASE.events) if (it.stage === "event") it.stage = "hard";
+}
+// shopping list: what each crafted item is made from ("a|b" = either one)
+const WEAPON_RECIPES = {
+  "Night's Edge": ["Light's Bane|Blood Butcherer","Muramasa","Blade of Grass","Volcano"],
+  "True Night's Edge": ["Night's Edge"],
+  "True Excalibur": ["Excalibur"],
+  "Terra Blade": ["True Night's Edge","True Excalibur"],
+  "Zenith": ["Terra Blade","Meowmere","Star Wrath","Influx Waver","The Horseman's Blade","Seedler","Starfury","Bee Keeper","Enchanted Sword"],
+  "Phoenix Blaster": ["Handgun"], "Star Cannon": ["Minishark"], "Megashark": ["Minishark"], "Onyx Blaster": ["Shotgun"],
+  "Sky Fracture": ["Magic Missile"], "Beetle Armor": ["Turtle Armor"],
+};
+const SHOP_RECIPES = { ...RECIPES, ...WEAPON_RECIPES };
+const SHOP_CATS = new Set(["weapons","armor","accessories","pets","mounts","drops"]);
+const ALL_BY_ID = {}; for (const c in BASE) for (const it of BASE[c]) if (!ALL_BY_ID[it.id]) ALL_BY_ID[it.id] = it;
+function checkIngredients(id, m, added = []) {
+  for (const ing of RECIPE_IDS[id] || []) {
+    if (!m[ing]) { m[ing] = true; added.push(NAME_BY_ID[ing] || ing); }
+    checkIngredients(ing, m, added);
+  }
+  return added;
+}
+
+// ---------- state ----------
+const LS = "terraria-progress-v2";
+const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+// world evil: items that only come from one evil biome
+const EVILS = { corruption: "Corruption", crimson: "Crimson", both: "Both" };
+const EVIL_ONLY = {
+  corruption: ["Eater of Worlds","Shadow Armor","Light's Bane","Ball O' Hurt","Vilethorn","Cursed Flames","Worm Scarf","Baby Eater","Shadow Orb","Eater of Plankton","Infected Scabbardfish","Cursedfish","Clinger Staff","Toxikarp","Musket","Band of Starpower","Ebonwood","Demonite","Lesion","Decay Chamber"],
+  crimson: ["Brain of Cthulhu","Crimson Armor","Blood Butcherer","The Meatball","Golden Shower","Brain of Confusion","Baby Face Monster","Crimson Heart","Bloody Manowar","Ichorfish","Vampire Knives","The Undertaker","Shadewood","Crimtane","Flesh","Flesh Cloning Vat"],
+};
+const EVIL_OF = {}; for (const e in EVIL_ONLY) for (const n of EVIL_ONLY[e]) EVIL_OF[n] = e;
+// items renamed to match the wiki: old id -> new id, so existing check marks carry over
+const RENAMED = { "p-pet-lizard": "p-lizard", "w-fiery-greatsword": "w-volcano", "w-bee-s-knees": "w-the-bee-s-knees", "a-dark-artist-s-armor": "a-dark-artist-armor", "a-valhalla-knight-s-armor": "a-valhalla-knight-armor" };
+function fresh() { return { v: 2, worlds: [{ id: "w1", name: "My World" }], current: "w1", checks: { w1: {} }, custom: [], notes: {}, dates: {}, wants: {}, waves: {}, ready: {}, daily: {} }; }
+function normalize(d) {
+  if (!d || typeof d !== "object") return fresh();
+  if (d.v === 2 && Array.isArray(d.worlds) && d.worlds.length) {
+    const s = { v: 2, worlds: d.worlds.map(w => { const o = { id: String(w.id), name: String(w.name || "World") }; if (EVILS[w.evil]) o.evil = w.evil; if (MODES[w.mode]) o.mode = w.mode; if (CLASS5[w.cls]) o.cls = w.cls; if (typeof w.bestiary === "number") o.bestiary = w.bestiary; return o; }),
+      notes: {}, dates: {}, wants: {}, waves: {}, ready: {}, daily: {}, current: String(d.current || ""), checks: {}, custom: Array.isArray(d.custom) ? d.custom.map(c => ({ ...c })) : [] };
+    for (const w of s.worlds) {
+      const m = { ...((d.checks || {})[w.id] || {}) };
+      for (const old in RENAMED) if (m[old]) { m[RENAMED[old]] = true; delete m[old]; }
+      s.checks[w.id] = m;
+      const n = (d.notes || {})[w.id]; if (typeof n === "string") s.notes[w.id] = n;
+      const dt = (d.dates || {})[w.id]; if (dt && typeof dt === "object") s.dates[w.id] = { ...dt };
+      const wn = (d.wants || {})[w.id]; if (wn && typeof wn === "object") s.wants[w.id] = { ...wn };
+      for (const k of ["waves", "ready", "daily"]) { const v = (d[k] || {})[w.id]; if (v && typeof v === "object") s[k][w.id] = { ...v }; }
+    }
+    s.checks.__global = { ...((d.checks || {}).__global || {}) };
+    if (d.dates && d.dates.__global) s.dates.__global = { ...d.dates.__global };
+    if (!s.checks[s.current]) s.current = s.worlds[0].id;
+    return s;
+  }
+  // version 1: bosses + weapons maps, custom with kind
+  const s = fresh();
+  Object.assign(s.checks.w1, d.bosses || {}, d.weapons || {});
+  for (const old in RENAMED) if (s.checks.w1[old]) { s.checks.w1[RENAMED[old]] = true; delete s.checks.w1[old]; }
+  if (Array.isArray(d.custom)) s.custom = d.custom.map(c => ({ id: c.id, name: c.name, stage: c.stage, cat: c.kind === "boss" ? "bosses" : "weapons", f: c.cls || null, custom: true }));
+  return s;
+}
+let state = fresh();
+try {
+  const c = localStorage.getItem(LS) || localStorage.getItem("terraria-progress-v1");
+  if (c) state = normalize(JSON.parse(c));
+} catch (e) {}
+const ui = { tab: "overview", filter: "all", q: "", hide: false, confirming: false, managing: false, delWorld: null, cls: "melee" };
+
+let ref = null, loaded = false, pending = false, writing = false, again = false, saveTimer = null;
+function setSync(s, t) { const el = document.getElementById("sync"); el.dataset.s = s; document.getElementById("syncText").textContent = t; }
+function cacheLocal() { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} }
+function commit() {
+  cacheLocal(); render();
+  if (!ref) return;
+  if (!loaded) { pending = true; return; }
+  clearTimeout(saveTimer); saveTimer = setTimeout(flush, 400);
+}
+async function flush() {
+  if (!ref) return;
+  if (writing) { again = true; return; }
+  writing = true; setSync("busy", "Saving…");
+  try { await ref.set(JSON.parse(JSON.stringify(state))); setSync("ok", "Synced"); }
+  catch (e) { setSync("off", "Couldn't save online, kept on this device"); }
+  writing = false;
+  if (again) { again = false; flush(); }
+}
+
+// ---------- render ----------
+const CHECK = '<svg viewBox="0 0 16 16" fill="none"><path d="M2 8h2v2h2v2h2V10h2V8h2V6h2V4h-2v2h-2v2H8v2H6V8H4V6H2z" fill="var(--bg)"/></svg>';
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById("toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const curWorld = () => state.worlds.find(w => w.id === state.current) || state.worlds[0];
+function fitsWorld(it) {
+  if (it.custom) return true;
+  const w = curWorld(), e = it.evil || EVIL_OF[it.name], we = w.evil || "both";
+  if (e && we !== "both" && we !== e) return false;
+  if (it.master && w.mode && w.mode !== "master") return false;
+  if ((it.expertOnly || EXPERT_NAMES.has(it.name)) && w.mode === "classic") return false;
+  return true;
+}
+const own = cat => BASE[cat].concat(state.custom.filter(c => c.cat === cat)).filter(fitsWorld);
+const REAL = ["bosses","weapons","armor","accessories","pets","mounts","npcs","fishing","drops","stations","events"];
+function overallItems() {
+  const seen = new Set(), out = [];
+  for (const c of REAL) for (const it of own(c)) if (!seen.has(it.id)) { seen.add(it.id); out.push(it); }
+  return out;
+}
+function classItems(cls) {
+  const out = [];
+  for (const cat of ["weapons", "armor"]) for (const it of own(cat)) if ([].concat(it.f).includes(cls)) out.push({ ...it, kind: KIND[cat] });
+  for (const it of own("accessories")) if (it.cls === cls) out.push({ ...it, kind: KIND.accessories });
+  return out;
+}
+const all = cat => cat === "classes" ? Object.keys(CLASS5).flatMap(classItems) : cat === "overview" ? overallItems() : own(cat);
+function setChecked(it, on) {
+  const g = isGlobal(it), m = bucket(it), dk = g ? "__global" : state.current;
+  const dm = state.dates[dk] || (state.dates[dk] = {});
+  let added = [];
+  const open = on ? catsOf(it).filter(c => !own(c).every(isDone)) : [];
+  const wasAll = on && overallItems().every(isDone);
+  if (on) { m[it.id] = true; dm[it.id] = Date.now(); added = checkIngredients(it.id, m); }
+  else { delete m[it.id]; delete dm[it.id]; }
+  if (added.length) toast("Also checked: " + added.join(", "));
+  if (!on) return;
+  const finished = open.filter(c => own(c).every(isDone));
+  if (!wasAll && overallItems().every(isDone)) celebrate("100% of this world done! Amazing.", true);
+  else if (finished.length) celebrate("You finished " + finished.map(c => CATS[c].label).join(" and ") + "!", true);
+  else if (it.id.startsWith("b-") && BOSS_ORDER.includes(it.name)) celebrate("Beat " + it.name + "!", false);
+  checkDailyDone();
+}
+const fmtDate = ts => new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const checks = () => state.checks[state.current] || (state.checks[state.current] = {});
+const glob = () => state.checks.__global || (state.checks.__global = {});
+const isGlobal = it => it.id.startsWith("h-") || it.cat === "achievements";
+const bucket = it => isGlobal(it) ? glob() : checks();
+const isDone = it => !!bucket(it)[it.id];
+
+function renderWorlds() {
+  const sel = document.getElementById("worldSel"); sel.textContent = "";
+  for (const w of state.worlds) sel.add(new Option(w.name, w.id, false, w.id === state.current));
+  const mr = document.getElementById("modeRow"); mr.textContent = "";
+  const wm = curWorld().mode;
+  mr.appendChild(el("span", "evlabel", wm ? "Mode" : "Mode (pick yours)"));
+  for (const k in MODES) {
+    const b = el("button", "chip sm", MODES[k]); b.type = "button"; b.setAttribute("aria-pressed", (wm || "") === k);
+    b.onclick = () => { curWorld().mode = k; commit(); };
+    mr.appendChild(b);
+  }
+  const er = document.getElementById("evilRow"); er.textContent = "";
+  const we = curWorld().evil;
+  er.appendChild(el("span", "evlabel", we ? "World evil" : "World evil (pick yours)"));
+  for (const k in EVILS) {
+    const b = el("button", "chip sm", EVILS[k]); b.type = "button"; b.setAttribute("aria-pressed", (we || "") === k);
+    b.onclick = () => { curWorld().evil = k; commit(); };
+    er.appendChild(b);
+  }
+  const btn = document.getElementById("manageBtn"); btn.setAttribute("aria-expanded", ui.managing);
+  btn.textContent = ui.managing ? "Done" : "Edit worlds";
+  const m = document.getElementById("manage"); m.hidden = !ui.managing; if (!ui.managing) return;
+  if (m.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return; // don't rebuild while typing
+  m.textContent = "";
+  m.appendChild(el("p", "hint", "Each world (or character) keeps its own check marks. Items you add yourself show up in every world."));
+  for (const w of state.worlds) {
+    const row = el("div", "wline");
+    if (ui.delWorld === w.id) {
+      row.appendChild(el("span", "hint", "Delete “" + w.name + "” and its progress?"));
+      row.style.flexWrap = "wrap";
+      const y = el("button", "mini warn", "Delete"); y.type = "button";
+      y.onclick = () => { state.worlds = state.worlds.filter(x => x.id !== w.id); delete state.checks[w.id]; delete state.notes[w.id]; delete state.dates[w.id]; delete state.wants[w.id]; delete state.waves[w.id]; delete state.ready[w.id]; delete state.daily[w.id]; if (state.current === w.id) state.current = state.worlds[0].id; ui.delWorld = null; commit(); };
+      const n = el("button", "mini", "Keep"); n.type = "button"; n.onclick = () => { ui.delWorld = null; render(); };
+      row.append(y, n);
+    } else {
+      const inp = document.createElement("input"); inp.id = "wname-" + w.id; inp.value = w.name; inp.maxLength = 40; inp.setAttribute("aria-label", "World name");
+      inp.onchange = () => { const v = inp.value.trim(); if (v && v !== w.name) { w.name = v; commit(); } else inp.value = w.name; };
+      row.appendChild(inp);
+      if (state.worlds.length > 1) { const d = el("button", "mini", "Delete"); d.type = "button"; d.onclick = () => { ui.delWorld = w.id; render(); }; row.appendChild(d); }
+    }
+    m.appendChild(row);
+  }
+  const addRow = el("form", "wline");
+  const ni = document.createElement("input"); ni.id = "newWorld"; ni.placeholder = "New world or character name"; ni.maxLength = 40;
+  const nb = el("button", "mini go", "Add world"); nb.type = "submit";
+  addRow.append(ni, nb);
+  addRow.onsubmit = e => { e.preventDefault(); const v = ni.value.trim(); if (!v) return; const id = newId("w"); state.worlds.push({ id, name: v }); state.checks[id] = {}; state.current = id; ni.blur(); commit(); };
+  m.appendChild(addRow);
+}
+
+function render() {
+  renderWorlds();
+  const cat = CATS[ui.tab];
+  // tabs
+  const tabs = document.getElementById("tabs"); tabs.textContent = "";
+  for (const k in CATS) {
+    const items = all(k), d = items.filter(isDone).length;
+    const b = el("button", "tab"); b.type = "button"; b.role = "tab"; b.setAttribute("aria-selected", k === ui.tab);
+    b.append(el("span", null, CATS[k].label), el("span", "n", d + "/" + items.length));
+    b.onclick = () => { ui.tab = k; ui.filter = "all"; ui.confirming = false; render(); };
+    tabs.appendChild(b);
+  }
+  const isCls = ui.tab === "classes", isOv = ui.tab === "overview";
+  const items = isCls ? classItems(ui.cls) : all(ui.tab), num = items.filter(isDone).length;
+  document.getElementById("meterName").textContent = isCls ? CLASS5[ui.cls] + " gear collected" : cat.meter;
+  // class cards
+  const cards = document.getElementById("classCards"); cards.textContent = ""; cards.hidden = !isCls;
+  if (isCls) for (const k in CLASS5) {
+    const ci = classItems(k), cd = ci.filter(isDone).length;
+    const b = el("button", "ccard"); b.type = "button"; b.setAttribute("aria-pressed", k === ui.cls);
+    const top = el("span", "ctop"); top.append(el("span", "cname", CLASS5[k]), el("span", "cnum", cd + "/" + ci.length));
+    const bar = el("span", "bar"); const fill = el("i"); fill.style.width = (ci.length ? cd / ci.length * 100 : 0) + "%"; bar.appendChild(fill);
+    b.append(top, bar);
+    b.onclick = () => { ui.cls = k; render(); };
+    cards.appendChild(b);
+  }
+  document.getElementById("listView").hidden = isOv;
+  document.getElementById("overview").hidden = !isOv;
+  if (isOv) { renderOverview(); return; }
+  document.getElementById("meterNum").textContent = num;
+  document.getElementById("meterTot").textContent = items.length;
+  document.getElementById("meterFill").style.width = (items.length ? num / items.length * 100 : 0) + "%";
+
+  // chips
+  const chips = document.getElementById("chips"); chips.textContent = ""; chips.hidden = !cat.chips;
+  if (cat.chips) for (const [k, l] of [["all", "All"]].concat(Object.entries(cat.chips))) {
+    const b = el("button", "chip", l); b.type = "button"; b.setAttribute("aria-pressed", ui.filter === k);
+    b.onclick = () => { ui.filter = k; render(); }; chips.appendChild(b);
+  }
+
+  // groups
+  const q = ui.q.trim().toLowerCase();
+  let list = items.filter(it => !q || it.name.toLowerCase().includes(q) || (it.sub || "").toLowerCase().includes(q) || (it.src || "").toLowerCase().includes(q));
+  const lo = document.getElementById("loadout"); lo.hidden = !isCls;
+  if (isCls) renderLoadout(lo);
+  if (ui.filter !== "all") list = list.filter(it => [].concat(it[cat.chipField]).includes(ui.filter));
+  const host = document.getElementById("groups"); host.textContent = "";
+  for (const st of cat.groups) {
+    const g = list.filter(it => it.stage === st); if (!g.length) continue;
+    const vis = ui.hide ? g.filter(it => !isDone(it)) : g;
+    const sec = el("section", "group"); sec.style.setProperty("--c", GROUPS[st].c);
+    const h = el("div", "ghead"); h.append(el("h2", null, GROUPS[st].label), el("span", null, g.filter(isDone).length + " of " + g.length));
+    sec.appendChild(h);
+    if (!vis.length) { sec.appendChild(el("div", "sub", "All done here.")); host.appendChild(sec); continue; }
+    const ul = el("ul", "list");
+    for (const it of vis) {
+      const li = el("li"); const lab = el("label", "item");
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "cb-" + it.id; cb.checked = isDone(it);
+      cb.onchange = () => { setChecked(it, cb.checked); commit(); };
+      const box = el("span", "box"); box.innerHTML = CHECK;
+      const ic = el("span", "icwrap"); ic.innerHTML = ICON_SVG[iconFor(it)];
+      const txt = el("span", "txt");
+      const nm = el("span", "name tappable", it.name); nm.setAttribute("role", "button"); nm.tabIndex = 0;
+      const toggleDetail = () => { ui.detail = ui.detail === it.id ? null : it.id; render(); };
+      nm.onclick = e => { e.preventDefault(); e.stopPropagation(); toggleDetail(); };
+      nm.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); toggleDetail(); } };
+      txt.appendChild(nm);
+      let lp = null, lpFired = false;
+      lab.addEventListener("pointerdown", () => { lpFired = false; clearTimeout(lp); lp = setTimeout(() => { lpFired = true; ui.detail = it.id; render(); }, 550); });
+      for (const ev of ["pointerup", "pointerleave", "pointercancel"]) lab.addEventListener(ev, () => clearTimeout(lp));
+      lab.addEventListener("click", e => { if (lpFired) { e.preventDefault(); lpFired = false; } }, true);
+      lab.addEventListener("contextmenu", e => e.preventDefault());
+      if (it.src) txt.appendChild(el("span", "sub", it.src));
+      else if (it.sub && it.sub !== it.name) txt.appendChild(el("span", "sub", ui.tab === "pets" ? "From: " + it.sub : it.sub));
+      const when = (state.dates[state.current] || {})[it.id];
+      if (when && isDone(it) && (ui.tab === "bosses" || ui.tab === "npcs")) txt.appendChild(el("span", "sub", (ui.tab === "bosses" ? "Beaten " : "Moved in ") + fmtDate(when)));
+      if (SUMMONS[it.name] && !isDone(it) && (ui.tab === "bosses" || ui.tab === "events")) txt.appendChild(summonBtn(it));
+      lab.append(cb, box, ic, txt);
+      if (WAVES[it.name] && (ui.tab === "events" || ui.tab === "bosses")) lab.appendChild(waveStepper(it));
+      if (SHOP_CATS.has(it.cat || PREFIX_CAT[it.id[0]] || ui.tab)) lab.appendChild(starBtn(it));
+      const wu = wikiUrl(it);
+      if (BOSS_PREP[it.name] && ui.tab === "bosses") {
+        const open = ui.prep === it.id;
+        const pb = el("button", "got", open ? "Hide prep" : "Prep"); pb.type = "button"; pb.setAttribute("aria-expanded", open);
+        pb.onclick = e => { e.preventDefault(); e.stopPropagation(); ui.prep = open ? null : it.id; render(); };
+        lab.appendChild(pb);
+        if (open) li.dataset.prep = it.name;
+      }
+      if (ui.detail === it.id) li.dataset.detail = "1";
+      if (isCls) lab.appendChild(el("span", "tag", it.kind));
+      else if (cat.chipField === "f" && ui.filter === "all" && it.f) lab.appendChild(el("span", "tag", [].concat(it.f).map(k => cat.chips[k] || "").join(" + ")));
+      if (it.custom && !isCls) {
+        const d = el("button", "del", "×"); d.type = "button"; d.setAttribute("aria-label", "Remove " + it.name);
+        d.onclick = e => { e.preventDefault(); state.custom = state.custom.filter(c => c.id !== it.id); for (const w in state.checks) delete state.checks[w][it.id]; commit(); };
+        lab.appendChild(d);
+      }
+      li.appendChild(lab); if (li.dataset.prep) li.appendChild(prepBox(li.dataset.prep)); if (li.dataset.detail) li.appendChild(detailBox(it)); ul.appendChild(li);
+    }
+    sec.appendChild(ul); host.appendChild(sec);
+  }
+  if (!host.children.length) host.appendChild(el("div", "empty", q ? "Nothing matches “" + ui.q + "”."
+    : ui.tab === "drops" && curWorld().mode === "classic" ? "This world is set to Classic. Pick Expert or Master at the top to track treasure bag items and relics."
+    : "Nothing here yet."));
+
+  // add form + reset are hidden on the class view (items there come from the other tabs)
+  document.getElementById("addForm").hidden = isCls;
+  document.getElementById("resetArea").hidden = isCls;
+  if (isCls) return;
+  document.getElementById("addTitle").textContent = cat.add;
+  const fSel = document.getElementById("addF"), stSel = document.getElementById("addStage");
+  if (fSel.dataset.for !== ui.tab) {
+    fSel.textContent = ""; stSel.textContent = "";
+    fSel.hidden = cat.chipField !== "f";
+    if (cat.chipField === "f") for (const k in cat.chips) fSel.add(new Option(cat.chips[k], k));
+    for (const s of cat.groups) stSel.add(new Option(GROUPS[s].label, s));
+    fSel.dataset.for = ui.tab;
+  }
+
+  // reset
+  const ra = document.getElementById("resetArea"); ra.textContent = "";
+  const wname = (state.worlds.find(w => w.id === state.current) || {}).name;
+  if (ui.confirming) {
+    const c = el("div", "confirm"); c.appendChild(el("span", null, "Uncheck all " + cat.label.toLowerCase() + " in “" + wname + "”?"));
+    const y = el("button", "btn warn", "Yes, reset"); y.type = "button";
+    y.onclick = () => { for (const it of items) delete bucket(it)[it.id]; ui.confirming = false; commit(); };
+    const n = el("button", "btn ghost", "Cancel"); n.type = "button"; n.onclick = () => { ui.confirming = false; render(); };
+    c.append(y, n); ra.appendChild(c);
+  } else {
+    const r = el("button", "reset", "Reset " + cat.label.toLowerCase() + " for this world"); r.type = "button"; r.onclick = () => { ui.confirming = true; render(); }; ra.appendChild(r);
+  }
+}
+
+// ---------- item menu (tap a name or press and hold) ----------
+function detailBox(it) {
+  const box = el("div", "prep detail");
+  const row = el("div", "setrow");
+  const wu = wikiUrl(it);
+  if (wu) {
+    const a = el("a", "btn", "Open on the wiki ↗"); a.href = wu; a.target = "_blank"; a.rel = "noopener";
+    a.setAttribute("aria-label", it.name + " on the Terraria wiki");
+    row.appendChild(a);
+  } else row.appendChild(el("span", "hint", "You added this item yourself, so it has no wiki page."));
+  const close = el("button", "btn ghost", "Close"); close.type = "button";
+  close.onclick = () => { ui.detail = null; render(); };
+  row.appendChild(close);
+  box.appendChild(row);
+  return box;
+}
+
+// ---------- summon items + event waves ----------
+const readyMap = () => state.ready[state.current] || (state.ready[state.current] = {});
+const hasSummon = it => !!readyMap()[it.id];
+function summonBtn(it) {
+  const on = hasSummon(it), s = SUMMONS[it.name];
+  const b = el("button", "summon", on ? "✓ Have " + s : "Need " + s); b.type = "button";
+  b.setAttribute("aria-pressed", on);
+  b.onclick = e => {
+    e.preventDefault(); e.stopPropagation();
+    if (on) delete readyMap()[it.id]; else readyMap()[it.id] = true;
+    commit(); if (!on) checkDailyDone();
+  };
+  return b;
+}
+const waveMap = () => state.waves[state.current] || (state.waves[state.current] = {});
+function waveStepper(it) {
+  const [max, word] = WAVES[it.name];
+  const n = isDone(it) && !waveMap()[it.id] ? max : (waveMap()[it.id] || 0);
+  const box = el("span", "waves");
+  const set = v => { v = Math.max(0, Math.min(max, v)); waveMap()[it.id] = v; if (v === max && !isDone(it)) setChecked(it, true); commit(); };
+  const minus = el("button", "wbtn", "−"); minus.type = "button"; minus.setAttribute("aria-label", "Lower " + word.toLowerCase());
+  const plus = el("button", "wbtn", "+"); plus.type = "button"; plus.setAttribute("aria-label", "Raise " + word.toLowerCase());
+  minus.onclick = e => { e.preventDefault(); e.stopPropagation(); set(n - 1); };
+  plus.onclick = e => { e.preventDefault(); e.stopPropagation(); set(n + 1); };
+  box.append(minus, el("span", "wnum", word + " " + n + "/" + max), plus);
+  return box;
+}
+
+// ---------- celebrations ----------
+const CELEB_CATS = () => [...REAL, "furniture", "banners", "achievements"];
+const catsOf = it => CELEB_CATS().filter(c => own(c).some(x => x.id === it.id));
+function chime(big) {
+  if (prefs.sound !== "on") return;
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = big ? [523, 659, 784, 1047] : [659, 988];
+    notes.forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.09;
+      o.type = "square"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.2);
+    });
+    setTimeout(() => ac.close(), 1200);
+  } catch (e) {}
+}
+function celebrate(msg, big) {
+  toast(msg);
+  if (prefs.celebrate === "off") return;
+  chime(big);
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.createElement("canvas"); cv.className = "confetti"; cv.setAttribute("aria-hidden", "true");
+  const W = cv.width = innerWidth, H = cv.height = innerHeight; document.body.appendChild(cv);
+  const ctx = cv.getContext("2d"), cs = getComputedStyle(document.documentElement);
+  const cols = ["--gold", "--grass", "--hard", "--event", "--pre", "--post"].map(v => cs.getPropertyValue(v).trim() || "#f2c14e");
+  const N = big ? 140 : 50;
+  const bits = Array.from({ length: N }, () => ({ x: W / 2 + (Math.random() - .5) * W * .3, y: H * .35, vx: (Math.random() - .5) * 9, vy: -Math.random() * 11 - 3, s: 4 + Math.random() * 4 | 0, c: cols[Math.random() * cols.length | 0] }));
+  const t0 = performance.now();
+  (function frame(t) {
+    const age = t - t0; ctx.clearRect(0, 0, W, H);
+    for (const b of bits) { b.vy += 0.35; b.vx *= 0.99; b.x += b.vx; b.y += b.vy; ctx.fillStyle = b.c; ctx.fillRect(b.x | 0, b.y | 0, b.s, b.s); }
+    if (age < 1800) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
+}
+
+// ---------- today's goals ----------
+const todayKey = () => new Date().toLocaleDateString("en-CA");
+function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function goalCandidates() {
+  const bosses = own("bosses"), out = [], cls = curWorld().cls || "melee";
+  const evilDone = ["Eater of Worlds","Brain of Cthulhu"].some(n => { const b = bosses.find(x => x.name === n); return b && isDone(b); });
+  const next = BOSS_ORDER.map(n => bosses.find(b => b.name === n)).filter(Boolean).find(b => !isDone(b) && !(evilDone && (b.name === "Eater of Worlds" || b.name === "Brain of Cthulhu")));
+  const first = [];
+  if (next) first.push(SUMMONS[next.name] && !hasSummon(next) ? { k: "ready", id: next.id } : { k: "item", id: next.id });
+  for (const b of bosses) if (b !== next && !isDone(b) && hasSummon(b)) out.push({ k: "item", id: b.id });
+  for (const g of classGoals(cls, worldLoadoutStage()).slice(0, 4)) out.push({ k: "item", id: g.items[0].id });
+  for (const [id] of Object.entries(wants())) {
+    const root = ALL_BY_ID[id]; if (!root) continue;
+    const rows = []; needTree(root, 0, rows);
+    const leaf = rows.find((r, i) => !r.done && !(rows[i + 1] && rows[i + 1].depth > r.depth));
+    if (leaf) out.push({ k: "item", id: leaf.it.id });
+  }
+  const st = worldLoadoutStage() === "pre" ? ["pre"] : ["pre", "hard"];
+  const pick = (cat, n) => own(cat).filter(it => !isDone(it) && st.includes(it.stage)).slice(0, n).forEach(it => out.push({ k: "item", id: it.id }));
+  pick("npcs", 2); pick("fishing", 3); pick("events", 2); pick("stations", 2);
+  const banners = own("banners").filter(it => !isDone(it) && (st.length > 1 || !it.stage.includes("hardmode"))).slice(0, 6);
+  for (const it of banners) out.push({ k: "item", id: it.id });
+  return { first, rest: out };
+}
+const goalItem = g => ALL_BY_ID[g.id] || BASE.events.find(x => x.id === g.id) || BASE.stations.find(x => x.id === g.id) || BASE.banners.find(x => x.id === g.id);
+const goalDone = g => { const it = goalItem(g); return !!it && (g.k === "ready" ? hasSummon(it) || isDone(it) : isDone(it)); };
+function makeDaily(shuffle) {
+  const { first, rest } = goalCandidates();
+  const seed = hashStr(todayKey() + state.current + (shuffle || 0));
+  const seen = new Set(first.map(g => g.id)), pool = rest.filter(g => !seen.has(g.id) && (seen.add(g.id), true));
+  // seeded shuffle, then prefer different kinds of goal
+  let h = seed; for (let i = pool.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const goals = [...first], cats = new Set(first.map(g => goalItem(g).id[0]));
+  for (const g of pool) { if (goals.length >= 3) break; const c = goalItem(g).id[0]; if (!cats.has(c)) { goals.push(g); cats.add(c); } }
+  for (const g of pool) { if (goals.length >= 3) break; if (!goals.includes(g)) goals.push(g); }
+  return { day: todayKey(), goals, shuffle: shuffle || 0 };
+}
+function daily() {
+  let d = state.daily[state.current];
+  if (!d || d.day !== todayKey() || !Array.isArray(d.goals) || d.goals.some(g => !goalItem(g))) { d = state.daily[state.current] = makeDaily(0); cacheLocal(); }
+  return d;
+}
+function checkDailyDone() {
+  const d = state.daily[state.current];
+  if (!d || d.day !== todayKey() || d.cheered || !d.goals.length) return;
+  if (d.goals.every(goalDone)) { d.cheered = true; setTimeout(() => celebrate("All of today's goals done!", true), 400); }
+}
+function renderDaily() {
+  const host = document.getElementById("ovDaily"); host.textContent = "";
+  const d = daily();
+  const head = el("div", "ghead"); head.append(el("h2", "ovh", "Today's goals"));
+  head.appendChild(el("span", null, d.goals.filter(goalDone).length + " of " + d.goals.length + " done"));
+  host.appendChild(head);
+  if (!d.goals.length) { host.appendChild(el("p", "hint", "Nothing left to suggest. You've done it all!")); return; }
+  const ul = el("ul", "sugg");
+  for (const g of d.goals) {
+    const it = goalItem(g), done = goalDone(g);
+    const cat = it.cat || PREFIX_CAT[it.id[0]];
+    const verb = g.k === "ready" ? (/Bulb|Lacewing/.test(SUMMONS[it.name]) ? "Find a " : "Get a ") + SUMMONS[it.name] : cat === "bosses" ? "Beat " + it.name : cat === "npcs" ? "Move in the " + it.name : cat === "fishing" ? "Catch a " + it.name : cat === "events" ? "Get through the " + it.name : cat === "stations" ? "Build a " + it.name : "Get " + it.name;
+    const why = g.k === "ready" ? "So you can fight " + it.name : cat === "bosses" ? (hasSummon(it) ? "You have the summon item" : "Next boss") : it.src || (KIND[cat] || CATS[cat].label);
+    const li = el("li", done ? "gdone" : null);
+    const ic = el("span", "icwrap"); ic.innerHTML = ICON_SVG[iconFor(it)];
+    if (GROUPS[it.stage]) ic.style.setProperty("--c", GROUPS[it.stage].c);
+    const txt = el("span", "txt"); txt.append(el("span", "name", verb), el("span", "sub", why));
+    li.append(ic, txt);
+    if (done) li.appendChild(el("span", "have", "Done"));
+    else {
+      const b = el("button", "got", "Done"); b.type = "button";
+      b.onclick = () => { if (g.k === "ready") { readyMap()[it.id] = true; checkDailyDone(); } else setChecked(it, true); commit(); };
+      li.appendChild(b);
+    }
+    ul.appendChild(li);
+  }
+  host.appendChild(ul);
+  const sh = el("button", "btn ghost", "Give me different goals"); sh.type = "button";
+  sh.onclick = () => { state.daily[state.current] = makeDaily((d.shuffle || 0) + 1); commit(); };
+  host.appendChild(sh);
+  host.appendChild(el("p", "hint", "New goals every day, picked from where you are in this world."));
+}
+
+// ---------- boss prep ----------
+function prepBox(name) {
+  const p = BOSS_PREP[name], box = el("div", "prep");
+  for (const [k, label] of [["summon", "Summon"], ["arena", "Arena"], ["buffs", "Potions"], ["ready", "Be ready with"], ["tip", "Tip"]]) {
+    if (!p[k]) continue;
+    const row = el("div", "preprow"); row.append(el("span", "preplabel", label), el("span", null, p[k]));
+    box.appendChild(row);
+  }
+  return box;
+}
+
+// ---------- shopping list ----------
+const wants = () => state.wants[state.current] || (state.wants[state.current] = {});
+function starBtn(it) {
+  const on = !!wants()[it.id];
+  const b = el("button", "star", on ? "★" : "☆"); b.type = "button";
+  b.setAttribute("aria-pressed", on);
+  b.setAttribute("aria-label", on ? "Remove " + it.name + " from shopping list" : "Add " + it.name + " to shopping list");
+  b.onclick = e => {
+    e.preventDefault(); e.stopPropagation();
+    if (wants()[it.id]) { delete wants()[it.id]; toast("Removed " + it.name + " from your shopping list"); }
+    else { wants()[it.id] = Date.now(); toast("Added " + it.name + " to your shopping list (Overview tab)"); }
+    commit();
+  };
+  return b;
+}
+function findAny(name) {
+  for (const c of ["weapons","armor","accessories","pets","mounts"]) { const it = BASE[c].find(x => x.name === name); if (it) return it; }
+  return state.custom.find(c => c.name === name) || null;
+}
+function needTree(it, depth, rows) {
+  const done = isDone(it);
+  rows.push({ it, depth, done, label: it.name });
+  if (done || depth > 6) return;
+  for (const ing of SHOP_RECIPES[it.name] || []) {
+    let opts = ing.split("|").map(findAny).filter(Boolean);
+    if (opts.length > 1) { const fit = opts.filter(fitsWorld); if (fit.length) opts = fit; }
+    if (!opts.length) continue;
+    const have = opts.find(isDone);
+    if (have) { rows.push({ it: have, depth: depth + 1, done: true, label: have.name }); continue; }
+    if (opts.length > 1) { rows.push({ it: opts[0], depth: depth + 1, done: false, label: opts.map(o => o.name).join(" or ") }); continue; }
+    needTree(opts[0], depth + 1, rows);
+  }
+}
+function renderShop() {
+  const host = document.getElementById("ovShop"); host.textContent = "";
+  host.appendChild(el("h2", "ovh", "Shopping list"));
+  const ids = Object.entries(wants()).sort((a, b) => a[1] - b[1]).map(([id]) => id);
+  const items = ids.map(id => ALL_BY_ID[id] || state.custom.find(c => c.id === id)).filter(Boolean);
+  if (!items.length) { host.appendChild(el("p", "hint", "Tap ☆ next to any weapon, armor set, accessory, pet or mount to plan for it here. Crafted items show everything you still need.")); return; }
+  let finished = 0;
+  for (const root of items) {
+    const rows = []; needTree(root, 0, rows);
+    const box = el("div", "shopitem");
+    const rootDone = rows[0].done; if (rootDone) finished++;
+    const need = rows.filter(r => !r.done && r.depth > 0).length;
+    const head = el("div", "shophead");
+    head.append(el("span", null, rootDone ? "Done" : need ? need + " still needed" : "Ready to get"));
+    const rm = el("button", "got", "Remove"); rm.type = "button";
+    rm.onclick = () => { delete wants()[root.id]; commit(); };
+    head.appendChild(rm);
+    box.appendChild(head);
+    const ul = el("ul", "sugg");
+    for (const r of rows) {
+      const li = el("li", r.depth ? "child" : null);
+      li.style.paddingLeft = (r.depth * 16) + "px";
+      const ic = el("span", "icwrap"); ic.innerHTML = ICON_SVG[iconFor(r.it)];
+      if (GROUPS[r.it.stage]) ic.style.setProperty("--c", GROUPS[r.it.stage].c);
+      const txt = el("span", "txt"); txt.appendChild(el("span", "name", r.label));
+      if (r.it.src) txt.appendChild(el("span", "sub", r.it.src));
+      li.append(ic, txt);
+      if (r.done) li.appendChild(el("span", "have", "Have it"));
+      else { const b = el("button", "got", "Got it"); b.type = "button"; b.onclick = () => { setChecked(r.it, true); commit(); }; li.appendChild(b); }
+      ul.appendChild(li);
+    }
+    box.appendChild(ul);
+    host.appendChild(box);
+  }
+  if (finished) {
+    const c = el("button", "got", "Clear " + finished + " finished"); c.type = "button";
+    c.onclick = () => { for (const it of items) if (isDone(it)) delete wants()[it.id]; commit(); };
+    host.appendChild(c);
+  }
+}
+
+// ---------- display settings (saved on this device) ----------
+const PREFS_KEY = "loot-log-prefs";
+const prefs = { theme: "auto", size: "normal", celebrate: "on", sound: "off" };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}")); } catch (e) {}
+let themeSetByUs = false;
+function applyPrefs() {
+  const r = document.documentElement;
+  if (prefs.theme === "light" || prefs.theme === "dark") { r.setAttribute("data-theme", prefs.theme); themeSetByUs = true; }
+  else if (themeSetByUs) { r.removeAttribute("data-theme"); themeSetByUs = false; }
+  r.style.fontSize = { normal: "", large: "112.5%", larger: "125%" }[prefs.size] || "";
+}
+function renderSettings() {
+  const p = document.getElementById("settings"); p.textContent = "";
+  const row = (label, key, opts) => {
+    const r = el("div", "setrow"); r.appendChild(el("span", "evlabel", label));
+    for (const [k, l] of opts) {
+      const b = el("button", "chip sm", l); b.type = "button"; b.setAttribute("aria-pressed", prefs[key] === k);
+      b.onclick = () => { prefs[key] = k; try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {} applyPrefs(); renderSettings(); };
+      r.appendChild(b);
+    }
+    p.appendChild(r);
+  };
+  row("Theme", "theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]);
+  row("Text size", "size", [["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]]);
+  row("Confetti", "celebrate", [["on", "On"], ["off", "Off"]]);
+  row("Sound", "sound", [["off", "Off"], ["on", "On"]]);
+  p.appendChild(el("p", "hint", "Saved on this device. Auto follows your phone's setting."));
+}
+applyPrefs();
+document.getElementById("settingsBtn").onclick = () => {
+  const p = document.getElementById("settings"), open = p.hidden;
+  p.hidden = !open; document.getElementById("settingsBtn").setAttribute("aria-expanded", open);
+  if (open) renderSettings();
+};
+
+// ---------- loadout planner ----------
+function worldLoadoutStage() {
+  const bosses = own("bosses"), beat = n => { const b = bosses.find(x => x.name === n); return !!b && isDone(b); };
+  if (beat("Moon Lord") || beat("Lunatic Cultist")) return "end";
+  if (beat("The Twins") && beat("The Destroyer") && beat("Skeletron Prime")) return "mid";
+  if (beat("Wall of Flesh")) return "hard";
+  return "pre";
+}
+function findTracked(name) {
+  for (const c of ["weapons","armor","accessories"]) { const it = own(c).find(x => x.name === name); if (it) return it; }
+  return null;
+}
+function renderLoadout(host) {
+  host.textContent = "";
+  const stage = ui.loStage || worldLoadoutStage();
+  const lo = LOADOUTS[ui.cls][stage];
+  const head = el("div", "ghead"); head.append(el("h2", "ovh", CLASS5[ui.cls] + " loadout"));
+  const tracked = [...lo.armor, ...lo.weapons, ...lo.acc].map(findTracked).filter(Boolean);
+  head.appendChild(el("span", null, tracked.filter(isDone).length + " of " + tracked.length + " tracked"));
+  host.appendChild(head);
+  const ch = el("div", "chips");
+  for (const k in LOADOUT_STAGES) {
+    const b = el("button", "chip sm", LOADOUT_STAGES[k] + (k === worldLoadoutStage() ? " ·  you" : "")); b.type = "button"; b.setAttribute("aria-pressed", k === stage);
+    b.onclick = () => { ui.loStage = k; render(); }; ch.appendChild(b);
+  }
+  host.appendChild(ch);
+  const part = (label, names) => {
+    if (!names.length) return;
+    host.appendChild(el("p", "ovsub", label));
+    const ul = el("ul", "sugg");
+    for (const n of names) {
+      const it = findTracked(n);
+      const li = el("li");
+      const ic = el("span", "icwrap"); ic.innerHTML = ICON_SVG[it ? iconFor(it) : label === "Armor" ? "armor" : label === "Weapons" ? (ui.cls === "ranged" ? "gun" : ui.cls === "melee" ? "sword" : "staff") : "charm"];
+      if (it && GROUPS[it.stage]) ic.style.setProperty("--c", GROUPS[it.stage].c);
+      const txt = el("span", "txt"); txt.appendChild(el("span", "name", n));
+      if (it && it.src) txt.appendChild(el("span", "sub", it.src));
+      else if (!it) txt.appendChild(el("span", "sub", "Not on your lists yet"));
+      li.append(ic, txt);
+      if (it && isDone(it)) li.appendChild(el("span", "have", "Have it"));
+      else if (it) { const b = el("button", "got", "Got it"); b.type = "button"; b.onclick = () => { setChecked(it, true); commit(); }; li.appendChild(b); }
+      else { const a = el("a", "wiki", "Wiki"); a.href = "https://terraria.wiki.gg/wiki/" + encodeURIComponent(n.replace(/ Armor$/, " armor").replace(/ /g, "_")); a.target = "_blank"; a.rel = "noopener"; li.appendChild(a); }
+      ul.appendChild(li);
+    }
+    host.appendChild(ul);
+  };
+  part("Armor", lo.armor);
+  if (lo.note) host.appendChild(el("p", "hint", lo.note));
+  part("Weapons", lo.weapons);
+  part("Accessories", lo.acc);
+  host.appendChild(el("p", "hint", "Based on the Terraria wiki's class setup guide. Items it lists that aren't on your lists can be added with “Add your own” on their tab."));
+}
+
+// ---------- next for your class (Overview) ----------
+const LO_ORDER = ["pre", "hard", "mid", "end"];
+const LO_UNLOCK = { hard: "beat the Wall of Flesh", mid: "beat all three mechanical bosses", end: "beat the Lunatic Cultist" };
+function missingParts(it) {
+  // crafted items: which tracked ingredients you still need
+  const out = [];
+  for (const ing of SHOP_RECIPES[it.name] || []) {
+    const opts = ing.split("|").map(findAny).filter(Boolean);
+    if (opts.length && !opts.some(isDone)) out.push(opts.map(o => o.name).join(" or "));
+  }
+  return out;
+}
+function classGoals(cls, stage) {
+  const lo = LOADOUTS[cls][stage], goals = [];
+  const armor = lo.armor.map(findTracked).filter(Boolean);
+  if (armor.length && !armor.some(isDone)) goals.push({ kind: "Armor", items: armor });
+  for (const n of lo.weapons) { const it = findTracked(n); if (it && !isDone(it)) goals.push({ kind: "Weapon", items: [it] }); }
+  for (const n of lo.acc) { const it = findTracked(n); if (it && !isDone(it)) goals.push({ kind: "Accessory", items: [it] }); }
+  return goals;
+}
+function goalRow(g) {
+  const it = g.items[0];
+  const need = missingParts(it);
+  let sub = g.kind + (g.items.length > 1 ? " · either " + g.items.map(x => x.name).join(" or ") : "");
+  if (need.length) sub += " · still need " + need.join(", ");
+  else if (it.src) sub += " · " + it.src;
+  const li = suggRow(it, sub);
+  if (g.items.length > 1) li.querySelector(".name").textContent = g.items.map(x => x.name.replace(/ Armor$/, "")).join(" / ") + " Armor";
+  li.insertBefore(starBtn(it), li.lastChild);
+  return li;
+}
+function renderClassNext(w) {
+  const host = document.getElementById("ovClass"); host.textContent = "";
+  const cls = w.cls || "melee";
+  host.appendChild(el("h2", "ovh", "Next for your class"));
+  const ch = el("div", "chips");
+  for (const k in CLASS5) {
+    const b = el("button", "chip sm", CLASS5[k]); b.type = "button"; b.setAttribute("aria-pressed", k === cls);
+    b.onclick = () => { w.cls = k; commit(); }; ch.appendChild(b);
+  }
+  host.appendChild(ch);
+
+  const stage = worldLoadoutStage();
+  const goals = classGoals(cls, stage);
+  host.appendChild(el("p", "ovsub", "Recommended " + CLASS5[cls] + " gear · " + LOADOUT_STAGES[stage]));
+  const ul = el("ul", "sugg");
+  // armor first, then up to 3 weapons and 2 accessories
+  const pick = [...goals.filter(g => g.kind === "Armor"), ...goals.filter(g => g.kind === "Weapon").slice(0, 3), ...goals.filter(g => g.kind === "Accessory").slice(0, 2)];
+  for (const g of pick) ul.appendChild(goalRow(g));
+  if (!pick.length) ul.appendChild(el("li", "sub", "You have every recommended " + CLASS5[cls] + " item for this stage."));
+  host.appendChild(ul);
+  if (goals.length > pick.length) host.appendChild(el("p", "hint", (goals.length - pick.length) + " more in the full loadout."));
+
+  // what to aim for once you move on
+  const ni = LO_ORDER.indexOf(stage) + 1;
+  if (ni < LO_ORDER.length) {
+    const ns = LO_ORDER[ni], later = classGoals(cls, ns).slice(0, 3);
+    if (later.length) {
+      host.appendChild(el("p", "ovsub", "Coming up after you " + LO_UNLOCK[ns]));
+      const ul2 = el("ul", "sugg"); for (const g of later) ul2.appendChild(goalRow(g)); host.appendChild(ul2);
+    }
+  }
+
+  // other class gear for this stage that the guide doesn't name
+  const named = new Set(Object.values(LOADOUTS[cls]).flatMap(l => [...l.armor, ...l.weapons, ...l.acc]));
+  const tier = { pre: ["pre"], hard: ["hard"], mid: ["hard"], end: ["lunar", "post"] }[stage];
+  const extra = classItems(cls).filter(it => !isDone(it) && !named.has(it.name) && tier.includes(it.stage)).slice(0, 3);
+  if (extra.length) {
+    host.appendChild(el("p", "ovsub", "Other " + CLASS5[cls] + " gear you could grab"));
+    const ul3 = el("ul", "sugg"); for (const it of extra) ul3.appendChild(suggRow(it, it.kind + (it.src ? " · " + it.src : ""))); host.appendChild(ul3);
+  }
+
+  const full = el("button", "btn ghost", "See the full " + CLASS5[cls] + " loadout"); full.type = "button";
+  full.onclick = () => { ui.tab = "classes"; ui.cls = cls; ui.loStage = null; ui.filter = "all"; render(); window.scrollTo(0, 0); };
+  host.appendChild(full);
+}
+
+// ---------- overview ----------
+const BOSS_ORDER = ["Eye of Cthulhu","Eater of Worlds","Brain of Cthulhu","Queen Bee","Skeletron","Wall of Flesh","The Twins","The Destroyer","Skeletron Prime","Plantera","Golem","Empress of Light","Lunatic Cultist","Moon Lord"];
+const OPTIONAL = { pre: ["King Slime","Deerclops"], hard: ["Queen Slime","Duke Fishron"] };
+const STAGE_NAME = { pre: "Pre-Hardmode", hard: "Hardmode", lunar: "after Lunatic Cultist", post: "after Moon Lord" };
+function suggRow(it, extra) {
+  const li = el("li");
+  const ic = el("span", "icwrap"); ic.innerHTML = ICON_SVG[iconFor(it)];
+  const g = GROUPS[it.stage]; if (g) ic.style.setProperty("--c", g.c);
+  const txt = el("span", "txt"); txt.appendChild(el("span", "name", it.name));
+  const s = extra || it.sub; if (s) txt.appendChild(el("span", "sub", s));
+  const b = el("button", "got", "Got it"); b.type = "button";
+  b.onclick = () => { setChecked(it, true); commit(); };
+  li.append(ic, txt, b);
+  return li;
+}
+function renderOverview() {
+  const w = curWorld();
+  const bosses = own("bosses"), byName = n => bosses.find(b => b.name === n);
+  const evilDone = ["Eater of Worlds","Brain of Cthulhu"].some(n => { const b = byName(n); return b && isDone(b); });
+  const beat = n => { const b = byName(n); return !!b && isDone(b); };
+  const stage = beat("Moon Lord") ? "post" : beat("Lunatic Cultist") ? "lunar" : beat("Wall of Flesh") ? "hard" : "pre";
+
+  renderDaily();
+
+  // what's next
+  const nx = document.getElementById("ovNext"); nx.textContent = "";
+  nx.appendChild(el("h2", "ovh", "What's next"));
+  nx.appendChild(el("p", "ovsub", "You're in " + STAGE_NAME[stage]));
+  const next = BOSS_ORDER.map(byName).filter(Boolean).find(b => !isDone(b) && !(evilDone && (b.name === "Eater of Worlds" || b.name === "Brain of Cthulhu")));
+  const ul1 = el("ul", "sugg");
+  if (next) ul1.appendChild(suggRow(next, "Next boss in the usual order" + (SUMMONS[next.name] ? (hasSummon(next) ? " · you have the " : " · need a ") + SUMMONS[next.name] : "")));
+  for (const b of bosses) if (b !== next && !isDone(b) && hasSummon(b) && !opt0(b)) ul1.appendChild(suggRow(b, "Ready to fight · you have the " + SUMMONS[b.name]));
+  else ul1.appendChild(el("li", "sub", "You've beaten every main boss. Nice work."));
+  function opt0(b) { return OPTIONAL.pre.includes(b.name) || OPTIONAL.hard.includes(b.name); }
+  const opt = OPTIONAL.pre.concat(stage === "pre" ? [] : OPTIONAL.hard).map(byName).filter(b => b && !isDone(b));
+  for (const b of opt) ul1.appendChild(suggRow(b, "Optional boss"));
+  nx.appendChild(ul1);
+  if (next && BOSS_PREP[next.name]) { nx.appendChild(el("p", "ovsub", "Prep for " + next.name)); nx.appendChild(prepBox(next.name)); }
+
+  renderClassNext(w);
+
+  const npcs = own("npcs").filter(n => !isDone(n) && (n.stage === "pre" || (n.stage === "hard" && stage !== "pre"))).slice(0, 3);
+  if (npcs.length) {
+    nx.appendChild(el("p", "ovsub", "NPCs who could move in"));
+    const ul3 = el("ul", "sugg"); for (const n of npcs) ul3.appendChild(suggRow(n)); nx.appendChild(ul3);
+  }
+
+  renderShop();
+
+  // stats
+  const st = document.getElementById("ovStats"); st.textContent = "";
+  st.appendChild(el("h2", "ovh", "Stats"));
+  for (const c of [...REAL, "furniture", "banners"]) {
+    const items = own(c); if (!items.length) continue;
+    const d = items.filter(isDone).length;
+    const row = el("div", "srow");
+    const bar = el("span", "bar"); const fill = el("i"); fill.style.width = (d / items.length * 100) + "%"; bar.appendChild(fill);
+    row.append(el("span", null, CATS[c].label), bar, el("span", "num", d + "/" + items.length));
+    st.appendChild(row);
+  }
+  {
+    const items = own("achievements"), d = items.filter(isDone).length;
+    const row = el("div", "srow");
+    const bar = el("span", "bar"); const fill = el("i"); fill.style.width = (d / items.length * 100) + "%"; bar.appendChild(fill);
+    row.append(el("span", null, "Achievements"), bar, el("span", "num", d + "/" + items.length));
+    st.appendChild(row);
+  }
+  const dm = state.dates[state.current] || {};
+  const recent = Object.entries(dm).filter(([id]) => checks()[id]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (recent.length) {
+    st.appendChild(el("p", "ovsub", "Recently checked off"));
+    const ul = el("ul", "sugg");
+    for (const [id, ts] of recent) {
+      const it = ALL_BY_ID[id] || state.custom.find(c => c.id === id); if (!it) continue;
+      const li = el("li"); const ic = el("span", "icwrap"); ic.innerHTML = ICON_SVG[iconFor(it)];
+      const txt = el("span", "txt"); txt.append(el("span", "name", it.name), el("span", "sub", fmtDate(ts)));
+      li.append(ic, txt); ul.appendChild(li);
+    }
+    st.appendChild(ul);
+  }
+  if (state.worlds.length > 1) {
+    st.appendChild(el("p", "ovsub", "All worlds"));
+    const cur = state.current;
+    for (const ww of state.worlds) {
+      state.current = ww.id;
+      const items = overallItems(), d = items.filter(isDone).length;
+      const row = el("div", "srow");
+      const bar = el("span", "bar"); const fill = el("i"); fill.style.width = (items.length ? d / items.length * 100 : 0) + "%"; bar.appendChild(fill);
+      row.append(el("span", "name", ww.name), bar, el("span", "num", Math.round(items.length ? d / items.length * 100 : 0) + "%"));
+      st.appendChild(row);
+    }
+    state.current = cur;
+  }
+
+  // bestiary
+  const bi = document.getElementById("bestiary");
+  if (document.activeElement !== bi) bi.value = w.bestiary != null ? w.bestiary : "";
+  const pct = w.bestiary || 0;
+  const bh = document.getElementById("bestiaryHint"); bh.textContent = "";
+  for (const [need, what] of [[10, "Zoologist can move in"], [25, "Town Dog (Dog License)"], [45, "Town Bunny (Bunny License)"], [100, "Book Worm achievement"]]) {
+    const li = el("li", pct >= need ? "ok" : null);
+    li.append(el("span", "bpct", need + "%"), el("span", null, what + (pct >= need ? ": unlocked" : ": " + (need - pct) + "% to go")));
+    bh.appendChild(li);
+  }
+  document.getElementById("bestiaryFill").style.width = Math.min(100, pct) + "%";
+
+  // notes
+  const ta = document.getElementById("notes");
+  if (document.activeElement !== ta) ta.value = state.notes[state.current] || "";
+}
+document.getElementById("bestiary").addEventListener("change", e => {
+  const v = Math.max(0, Math.min(100, Math.round(Number(e.target.value))));
+  if (e.target.value === "" || isNaN(v)) delete curWorld().bestiary; else curWorld().bestiary = v;
+  commit();
+});
+document.getElementById("notes").addEventListener("input", e => {
+  state.notes[state.current] = e.target.value;
+  cacheLocal();
+  if (ref && loaded) { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 800); } else if (ref) pending = true;
+});
+
+document.getElementById("worldSel").onchange = e => { state.current = e.target.value; ui.confirming = false; commit(); };
+document.getElementById("manageBtn").onclick = () => { ui.managing = !ui.managing; ui.delWorld = null; render(); };
+document.getElementById("search").oninput = e => { ui.q = e.target.value; render(); };
+document.getElementById("hideDone").onchange = e => { ui.hide = e.target.checked; render(); };
+document.getElementById("addForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = document.getElementById("addName").value.trim(); if (!name) return;
+  const cat = CATS[ui.tab];
+  state.custom.push({ id: "c-" + newId(""), name, cat: ui.tab, stage: document.getElementById("addStage").value, f: cat.chipField === "f" ? document.getElementById("addF").value : null, custom: true });
+  document.getElementById("addName").value = ""; commit();
+});
+
+render();
+
+// ---------- on-device storage + backup (standalone app) ----------
+setSync("ok", "Saved on this phone");
+document.getElementById("bkDownload").onclick = () => {
+  const blob = new Blob([JSON.stringify(state)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "loot-log-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+document.getElementById("bkFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { state = normalize(JSON.parse(await f.text())); commit(); toast("Backup loaded"); }
+  catch (err) { toast("That file isn't a Loot Log backup."); }
+  e.target.value = "";
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+
+</body>
+</html>
